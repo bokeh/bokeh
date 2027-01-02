@@ -54,7 +54,12 @@ from jinja2 import Template
 
 from .. import __version__
 from ..core.enums import HoldPolicyType
-from ..core.has_props import _data_models_in_dependency_order, is_DataModel
+from ..core.has_props import (
+    _data_model_bases,
+    _data_models_in_dependency_order,
+    _is_registrable,
+    is_DataModel,
+)
 from ..core.query import find, is_single_string_selector
 from ..core.serialization import (
     Deserializer,
@@ -113,6 +118,9 @@ if TYPE_CHECKING:
 #-----------------------------------------------------------------------------
 
 DEFAULT_TITLE = "Bokeh Application"
+# The default of a data model can need another definition, and so on. Stop if a default defines a new class each time.
+_MAX_DEFINITION_PASSES = 10
+
 type ModelIDPolicy = Literal["always", "minimal"]
 
 __all__ = (
@@ -990,13 +998,43 @@ side of a communications channel while it was being removed on the other end.\
             extra_models_with_ids=models_with_ids,
         )
 
+    def _data_models(self, used: Iterable[type[HasProps]],
+            registered_model_types: Iterable[type[HasProps]] | None = None) -> list[type[HasProps]]:
+        ''' The data models to define for clients: the registered ones, without those of other sessions that aren't used. '''
+        from ..model import Model
+
+        # The registry is shared by all sessions of a server, but each one defines its own copy of an app's models.
+        # Other sessions can open and close meanwhile, so get the modules before the models that they register and remove.
+        foreign = self.modules.foreign_modules() if self.session_context is not None else frozenset()
+        registered = [
+            model for model in (Model.model_class_reverse_map.values() if registered_model_types is None else registered_model_types)
+            if is_DataModel(model)
+        ]
+        own = list(self.modules.data_models())
+        # Several classes can have the same name, e.g. if a notebook cell runs again. Clients know only one of them, and
+        # the newest ones belong together. A class that isn't registered any more was defined by a session that closed.
+        by_name = {model.__qualified_model__: model for model in [*registered, *own]}
+
+        data_models: dict[str, type[HasProps]] = {}
+        remaining = [
+            *(model for model in registered if model.__module__ not in foreign),
+            *own,
+            *(model for model in used if is_DataModel(model) and _is_registrable(model)),
+        ]
+        while remaining:
+            model = remaining.pop()
+            name = model.__qualified_model__
+            if name not in data_models:
+                data_models[name] = model = by_name.get(name, model)
+                remaining.extend(base for base in _data_model_bases(model) if is_DataModel(base))
+        # Clients decode defaults while they define models, so the class of a default has to come before the model that has
+        # it. As it also had to exist before, this is the order in which the classes were registered.
+        return _data_models_in_dependency_order(sorted(data_models.values(), key=lambda model: model._registry_position))
+
     def _serialization_inputs(self, registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[
         list[type[HasProps]], DocumentConfig, list[Model], dict[str, list[JSEventCallback]],
     ]:
-        from ..model import Model
-
-        registered = Model.model_class_reverse_map.values() if registered_model_types is None else registered_model_types
-        data_models = _data_models_in_dependency_order(model for model in registered if is_DataModel(model))
+        data_models = self._data_models(dict.fromkeys(type(model) for model in self.models), registered_model_types)
         return data_models, self._config, self._roots, self.callbacks.js_event_callbacks
 
     def serialization_model_types(self,
@@ -1045,16 +1083,28 @@ side of a communications channel while it was being removed on the other end.\
         ) if model_ids == "minimal" else set()
         capture = _SERIALIZATION_MODEL_CAPTURE.get()
         capture_models = capture is not None and capture.document is self
-        serializer = Serializer(
-            deferred=deferred,
-            models_with_ids=models_with_ids if model_ids == "minimal" else None,
-            compact=model_ids == "minimal",
-            collect_models=capture_models,
-        )
-        defs = serializer.encode(data_models)
-        config = serializer.encode(configuration)
-        encoded_roots = serializer.encode(roots)
-        encoded_callbacks = serializer.encode(callbacks)
+        passes = 0
+        while True:
+            passes += 1
+            serializer = Serializer(
+                deferred=deferred,
+                models_with_ids=models_with_ids if model_ids == "minimal" else None,
+                compact=model_ids == "minimal",
+                collect_models=capture_models,
+            )
+            defs = serializer.encode(data_models)
+            config = serializer.encode(configuration)
+            encoded_roots = serializer.encode(roots)
+            encoded_callbacks = serializer.encode(callbacks)
+            # The document doesn't know models inside of untyped properties, or the defaults of data models
+            names = {model.__qualified_model__ for model in data_models}
+            missing = [
+                model for model in serializer.instance_types
+                if is_DataModel(model) and _is_registrable(model) and model.__qualified_model__ not in names
+            ]
+            if not missing or passes == _MAX_DEFINITION_PASSES:
+                break
+            data_models = self._data_models([*data_models, *missing])
 
         doc_json = DocJson(
             version=__version__,

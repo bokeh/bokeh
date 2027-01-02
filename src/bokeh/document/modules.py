@@ -26,8 +26,10 @@ import weakref
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from types import ModuleType
 
+    from ..core.has_props import HasProps
     from .document import Document
 
 #-----------------------------------------------------------------------------
@@ -82,10 +84,28 @@ class DocumentModuleManager:
             raise RuntimeError(f"Add called already-added module {module.__name__!r} for {self._document()!r}")
         sys.modules[module.__name__] = module
         self._modules.append(module)
+        _document_modules.add(module.__name__)
+
+    def foreign_modules(self) -> frozenset[str]:
+        ''' The names of the modules that currently belong to other Documents. '''
+        return frozenset(_document_modules) - {module.__name__ for module in self._modules}
+
+    def data_models(self) -> Iterator[type[HasProps]]:
+        ''' The data models defined by these modules, also if another Document
+        registered one with the same name in the meantime.
+
+        '''
+        from ..core.has_props import HasProps, _is_registrable, is_DataModel
+
+        for module in self._modules:
+            for value in list(vars(module).values()):
+                if isinstance(value, type) and issubclass(value, HasProps) and value.__module__ == module.__name__ and \
+                        is_DataModel(value) and _is_registrable(value):
+                    yield value
 
     def destroy(self) -> None:
-        ''' Clean up any added modules, and check that there are no unexpected
-        referrers afterwards.
+        ''' Clean up any added modules and the data models they defined, and check
+        that there are no unexpected referrers afterwards.
 
         Returns:
             None
@@ -94,7 +114,17 @@ class DocumentModuleManager:
         from gc import get_referrers
         from types import FrameType
 
+        from ..core.has_props import _default_resolver, is_DataModel
+
         log.debug(f"Deleting {len(self._modules)} modules for document {self._document()!r}")
+
+        names = {module.__name__ for module in self._modules}
+        # Subclasses first, so that other threads never see one without its bases
+        for name, cls in reversed(_default_resolver.known_models.items()):
+            # Sessions share the names of models with an implementation, which don't include the module.
+            if cls.__module__ in names and is_DataModel(cls) and name.startswith(f"{cls.__module__}."):
+                _default_resolver.release(cls)
+        _document_modules.difference_update(names)
 
         for module in self._modules:
 
@@ -141,6 +171,11 @@ class DocumentModuleManager:
 #-----------------------------------------------------------------------------
 # Private API
 #-----------------------------------------------------------------------------
+
+# Names of the modules that belong to a Document, e.g. the app script of a session.
+# The bokeh_app_ prefix does not tell: the package of a directory app has it too,
+# but all sessions share that module.
+_document_modules: set[str] = set()
 
 def _is_sys_modules_snapshot(referrer: object) -> bool:
     ''' Whether a referrer is a shallow snapshot of ``sys.modules``. '''
