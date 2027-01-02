@@ -72,6 +72,7 @@ from ..sources import (
     IndexedDataSource,
     IndexedSubset,
     MeshDataSource,
+    RecordDataSource,
     WebDataSource,
 )
 from ._glyph_attachment import GlyphAttachment
@@ -94,6 +95,22 @@ __all__ = (
 )
 
 _GLYPH_NAMES = ("glyph", "selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph")
+
+
+def _geometry_fields(source: GeometryDataSource) -> list[str]:
+    # BokehJS also derives coordinate fields from geometry values.
+    return [*source.column_names, "x", "y", "z", "xs", "ys", "zs"]
+
+
+def _mesh_z_missing(source: MeshDataSource) -> bool:
+    vertices, name = source.vertices, source.z_field
+    if isinstance(vertices, ColumnDataSource) and not isinstance(vertices, WebDataSource):
+        return name not in vertices.data
+    if isinstance(vertices, GeometryDataSource):
+        return name not in _geometry_fields(vertices)
+    if isinstance(vertices, RecordDataSource):
+        return not any(name in record for record in vertices.records)
+    return False  # The browser may provide the field.
 
 
 def _validate_glyph_source(renderer: HasProps, value: object) -> bool:
@@ -166,26 +183,29 @@ class GlyphRenderer(DataRenderer):
             return str(self)
 
     @error(BAD_COLUMN_NAME)
-    def _check_bad_column_name(self):
+    def _check_bad_column_name(self) -> str | None:
         source = self.data_source
+        colnames: list[str] | set[str]
 
         if isinstance(source, GeometryDataSource):
             # A deferred source can acquire attribute fields with its first records.
             if source.length == 0:
-                return
-            # BokehJS also derives coordinate fields from geometry values.
-            colnames = [*source.column_names, "x", "y", "z", "xs", "ys", "zs"]
+                return None
+            colnames = _geometry_fields(source)
         elif isinstance(source, MeshDataSource):
             cells = source.cells
-            if not isinstance(cells, ColumnDataSource) or isinstance(cells, WebDataSource):
-                return
-            if len(cells.data.get(source.connectivity_field, ())) == 0:
-                return
-            colnames = [*cells.column_names, *MESH_VIRTUAL_FIELDS]
+            if isinstance(cells, ColumnDataSource) and not isinstance(cells, WebDataSource):
+                if len(cells.data.get(source.connectivity_field, ())) == 0:
+                    return None
+                colnames = {*cells.column_names, *MESH_VIRTUAL_FIELDS}
+            elif isinstance(cells, RecordDataSource) and cells.records:
+                colnames = set(MESH_VIRTUAL_FIELDS)
+            else:
+                return None
         elif isinstance(source, ColumnDataSource) and not isinstance(source, WebDataSource):
             colnames = source.column_names
         else:
-            return
+            return None
 
         glyph = self.glyph
         props = glyph.properties_with_values(include_defaults=False)
@@ -199,14 +219,24 @@ class GlyphRenderer(DataRenderer):
             defaults = ("x", "y")
         else:
             defaults = ()
-        if defaults and isinstance(source, ColumnDataSource) and any(len(column) > 0 for column in source.data.values()):
+        if defaults and (
+            isinstance(source, GeometryDataSource)
+            or (isinstance(source, ColumnDataSource) and any(len(column) > 0 for column in source.data.values()))
+        ):
             for name in (specs & defaults) - props.keys():
                 props[name] = getattr(glyph, name)
 
-        missing = []
+        fields = {spec: prop.field for spec, prop in props.items() if spec in specs and isinstance(prop, Field)}
+        if isinstance(source, MeshDataSource):
+            # Record keys can vary, but the mesh always reserves its virtual fields.
+            if isinstance(source.cells, RecordDataSource):
+                fields = {spec: name for spec, name in fields.items() if name in MESH_VIRTUAL_FIELDS}
+            if "zs" in fields.values() and _mesh_z_missing(source):
+                colnames.remove("zs")
 
-        for spec in sorted(specs & props.keys()):
-            if isinstance(props[spec], Field) and (field := props[spec].field) not in colnames:
+        missing = []
+        for spec, field in sorted(fields.items()):
+            if field not in colnames:
                 if close := get_close_matches(field, colnames, n=1):
                     missing.append(f"{spec}={field!r} [closest match: {close[0]!r}]")
                 else:
@@ -214,6 +244,7 @@ class GlyphRenderer(DataRenderer):
 
         if missing:
             return f"{', '.join(missing)} {{renderer: {self}}}"
+        return None
 
     attachments = List(Instance(GlyphAttachment), help="""
     Attachment models painted with this renderer. This property stores
