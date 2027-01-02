@@ -11,12 +11,14 @@ import pytest
 from bokeh.core.property.vectorization import field
 from bokeh.core.validation import check_integrity
 from bokeh.document import Document
+from bokeh.geometry import point
 from bokeh.models import (
     AngularAxis,
     CategoricalTicker,
     CategoricalTickFormatter,
     ColumnDataSource,
     FactorRange,
+    GeometryDataSource,
     GlyphRenderer,
     HoverTool,
     PolarAxis,
@@ -111,6 +113,35 @@ def test_polar_scatter_reports_missing_default_coordinate(coordinates, missing) 
     plot.scatter(**coordinates)
     issues = check_integrity(plot.references()).error
     assert any(issue.name == "BAD_COLUMN_NAME" and f"{missing}='{missing}'" in issue.extra for issue in issues)
+
+
+# Issue #16034
+@pytest.mark.parametrize("data, missing", [
+    (dict(radius=[2]), "theta"),
+    (dict(theta=[90]), "radius"),
+])
+def test_polar_scatter_checks_implicit_geometry_fields(data, missing) -> None:
+    source = GeometryDataSource(geometries=[point([1, 2])], data=data)
+    renderer = polar_figure().scatter(source=source)
+    [error] = check_integrity([renderer]).error
+    assert error.name == "BAD_COLUMN_NAME"
+    assert f"{missing}='{missing}'" in error.extra
+
+
+@pytest.mark.parametrize("data, specs", [
+    (dict(radius=[2], theta=[90]), {}),
+    (dict(radius=[2]), dict(theta=90)),
+    ({}, dict(radius="x", theta=field("y"))),
+])
+def test_polar_scatter_accepts_geometry_coordinates(data, specs) -> None:
+    source = GeometryDataSource(geometries=[point([1, 2])], data=data)
+    renderer = polar_figure().scatter(source=source, **specs)
+    assert check_integrity([renderer]).error == []
+
+
+def test_polar_scatter_defers_empty_geometry_fields() -> None:
+    renderer = polar_figure().scatter(source=GeometryDataSource())
+    assert check_integrity([renderer]).error == []
 
 
 def test_polar_scatter_uses_default_coordinate_fields_from_source() -> None:

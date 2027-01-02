@@ -5,7 +5,7 @@ import {isArray} from "core/util/types"
 import {dict} from "core/util/object"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
 import {PolyTool, PolyToolView} from "./poly_tool"
-import type {XsYsGlyph} from "./common"
+import type {EditableRenderer, XsYsGlyph} from "./common"
 import type * as p from "core/properties"
 import {tool_icon_poly_edit} from "styles/icons.css"
 
@@ -299,7 +299,7 @@ export namespace PolyEditTool {
   export type Attrs = p.AttrsOf<Props>
 
   export type Props = PolyTool.Props & {
-    renderers: p.Property<GlyphRenderer<XsYsGlyph>[]>
+    renderers: p.Property<EditableRenderer<XsYsGlyph>[]>
   }
 }
 
@@ -313,7 +313,7 @@ export class PolyEditTool extends PolyTool {
     this.prototype.default_view = PolyEditToolView
 
     this.define<PolyEditTool.Props>(({List, Ref}) => ({
-      renderers: [ List(Ref(GlyphRenderer<XsYsGlyph>)), [] ],
+      renderers: [ List(Ref<EditableRenderer<XsYsGlyph>>(GlyphRenderer)), [] ],
     }))
   }
 

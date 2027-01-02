@@ -4,7 +4,7 @@ import {isField} from "core/vectorization"
 import {dict} from "core/util/object"
 import {isArray} from "core/util/types"
 import {EditTool, EditToolView} from "./edit_tool"
-import type {XsYsGlyph} from "./common"
+import type {EditableRenderer, XsYsGlyph} from "./common"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
 import {tool_icon_freehand_draw} from "styles/icons.css"
 
@@ -97,7 +97,7 @@ export namespace FreehandDrawTool {
 
   export type Props = EditTool.Props & {
     num_objects: p.Property<number>
-    renderers: p.Property<GlyphRenderer<XsYsGlyph>[]>
+    renderers: p.Property<EditableRenderer<XsYsGlyph>[]>
   }
 }
 
@@ -112,7 +112,7 @@ export class FreehandDrawTool extends EditTool {
 
     this.define<FreehandDrawTool.Props>(({Int, List, Ref}) => ({
       num_objects: [ Int, 0 ],
-      renderers:   [ List(Ref(GlyphRenderer<XsYsGlyph>)), [] ],
+      renderers:   [ List(Ref<EditableRenderer<XsYsGlyph>>(GlyphRenderer)), [] ],
     }))
 
   }

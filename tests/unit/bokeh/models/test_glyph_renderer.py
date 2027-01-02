@@ -19,11 +19,15 @@ import numpy as np
 import pytest
 
 from bokeh.core.property.vectorization import field
+from bokeh.core.serialization import Deserializer
 from bokeh.core.validation.check import ValidationIssue
+from bokeh.document import Document
+from bokeh.document.events import ModelChangedEvent
 from bokeh.models import (
     ColorBar,
     ColumnDataSource,
     GeoJSONDataSource,
+    GeometryDataSource,
     GraphDataSource,
     GraphRenderer,
     Image,
@@ -32,6 +36,7 @@ from bokeh.models import (
     IndexFilter,
     Line,
     MultiLine,
+    MultiScatter,
     NormalHead,
     OpenHead,
     Patch,
@@ -47,6 +52,7 @@ from bokeh.models import (
     WebDataSource,
     WeightedStackColorMapper,
 )
+from bokeh.protocol import patch_doc
 from bokeh.transform import linear_cmap, log_cmap
 
 # Module under test
@@ -59,6 +65,65 @@ import bokeh.models.renderers as bmr # isort:skip
 #-----------------------------------------------------------------------------
 # General API
 #-----------------------------------------------------------------------------
+
+
+# Issue #16034
+def test_multi_scatter_rejects_non_columnar_source() -> None:
+    with pytest.raises(ValueError, match="MultiScatter requires a ColumnarDataSource"):
+        bmr.GlyphRenderer(glyph=MultiScatter(), data_source=GeometryDataSource())
+
+
+def test_multi_scatter_checks_source_during_deserialization() -> None:
+    with pytest.raises(ValueError, match="MultiScatter requires a ColumnarDataSource"):
+        Deserializer().decode({
+            "$type": "GlyphRenderer", "$id": "renderer",
+            "glyph": {"$type": "MultiScatter", "$id": "glyph"},
+            "data_source": {"$type": "GeometryDataSource", "$id": "source"},
+        })
+
+
+@pytest.mark.parametrize("attr", ["selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph"])
+def test_multi_scatter_interaction_glyph_checks_source(attr: str) -> None:
+    with pytest.raises(ValueError, match="MultiScatter requires a ColumnarDataSource"):
+        bmr.GlyphRenderer(data_source=GeometryDataSource(), glyph=Scatter(), **{attr: MultiScatter()})
+
+
+def test_multi_scatter_replacement_checks_source_before_assignment() -> None:
+    glyph = Scatter()
+    renderer = bmr.GlyphRenderer(glyph=glyph, data_source=GeometryDataSource())
+    with pytest.raises(ValueError, match="MultiScatter requires a ColumnarDataSource"):
+        renderer.glyph = MultiScatter()
+    assert renderer.glyph is glyph
+
+
+def test_data_source_is_readonly() -> None:
+    source = ColumnDataSource()
+    renderer = bmr.GlyphRenderer(glyph=Scatter(), data_source=source)
+    with pytest.raises(RuntimeError, match="readonly property"):
+        renderer.data_source = ColumnDataSource()
+    with pytest.raises(RuntimeError, match="can only be set during initialization"):
+        renderer.set_from_json("data_source", ColumnDataSource())
+    renderer.set_from_json("data_source", source)
+    assert renderer.data_source is source
+
+
+def test_document_load_initializes_data_source_and_patch_cannot_replace_it() -> None:
+    source = ColumnDataSource(dict(x=[1], y=[2]))
+    document = Document()
+    document.add_root(bmr.GlyphRenderer(glyph=Scatter(), data_source=source))
+
+    decoded = Document.from_json(document.to_json())
+    renderer = decoded.roots[0]
+    assert isinstance(renderer, bmr.GlyphRenderer)
+    decoded_source = renderer.data_source
+    assert isinstance(decoded_source, ColumnDataSource)
+    assert decoded_source.id == source.id
+    assert decoded_source.data == source.data
+
+    event = ModelChangedEvent(decoded, renderer, "data_source", ColumnDataSource())
+    with pytest.raises(RuntimeError, match="can only be set during initialization"):
+        decoded.apply_json_patch(patch_doc([event]).content)
+    assert renderer.data_source is decoded_source
 
 
 @pytest.mark.parametrize("node", ["start", "middle", "end"])
@@ -295,6 +360,7 @@ class TestGlyphRenderer_check_bad_column_name:
 
     @pytest.mark.parametrize("glyph_type, data", (
         (Scatter, dict(x=[1], y=[2])),
+        (MultiScatter, dict(xs=[[1, 2]], ys=[[3, 4]])),
         (PolarScatter, dict(radius=[1], theta=[90])),
         (PolarMultiLine, dict(radius=[[1, 2]], theta=[[0, 90]])),
     ))
@@ -304,6 +370,15 @@ class TestGlyphRenderer_check_bad_column_name:
 
     def test_missing_default_coordinate_field_is_deferred_for_empty_source(self) -> None:
         renderer = bmr.GlyphRenderer(data_source=ColumnDataSource(data=dict(radius=[])), glyph=PolarScatter())
+        assert renderer._check_bad_column_name() == []
+
+    @pytest.mark.parametrize("source", [
+        ColumnDataSource(dict(xs=[])),
+        WebDataSource(data_url="data.json", data=dict(xs=[[1]])),
+        GeoJSONDataSource(geojson='{"type": "FeatureCollection", "features": []}'),
+    ])
+    def test_multi_scatter_defers_missing_coordinates(self, source) -> None:
+        renderer = bmr.GlyphRenderer(data_source=source, glyph=MultiScatter())
         assert renderer._check_bad_column_name() == []
 
     def test_constant_coordinate_does_not_require_a_source_field(self) -> None:

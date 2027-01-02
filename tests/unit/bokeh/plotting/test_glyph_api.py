@@ -20,10 +20,14 @@ import pytest
 
 from bokeh.core.property.singletons import Undefined
 from bokeh.core.property.vectorization import Field
+from bokeh.core.validation import check_integrity
+from bokeh.geometry import point
 from bokeh.models import (
+    ColumnarDataSource,
     ColumnDataSource,
     GeometryDataSource,
     GlyphRenderer,
+    IndexedDataSource,
     NormalHead,
     OpenHead,
     PathPlacement,
@@ -349,7 +353,7 @@ GLYPH_METHODS = sorted(name for name, member in vars(GlyphAPI).items() if hasatt
 
 def _glyph_class(name: str) -> type[glyphs.Glyph]:
     sig = signature(getattr(GlyphAPI, name).__wrapped__)
-    match = re.fullmatch(r"GlyphRenderer\[glyphs\.(\w+)\]", sig.return_annotation)
+    match = re.fullmatch(r"GlyphRenderer\[glyphs\.(\w+), SourceType\]", sig.return_annotation)
     assert match is not None
     return getattr(glyphs, match.group(1))
 
@@ -357,8 +361,18 @@ def _glyph_class(name: str) -> type[glyphs.Glyph]:
 def test_glyph_method_signature_matches_glyph(name: str) -> None:
     # The typed signatures in glyph_api.py are not used at runtime, so verify
     # that they agree with the glyph classes they create renderers for.
-    sig = signature(getattr(GlyphAPI, name).__wrapped__)
+    method = getattr(GlyphAPI, name).__wrapped__
+    sig = signature(method)
     glyphclass = _glyph_class(name)
+
+    source_type, = method.__type_params__
+    assert source_type.__bound__ is (ColumnarDataSource if name == "multi_scatter" else IndexedDataSource)
+    if name == "geometry":
+        assert source_type.__default__ == ColumnDataSource | GeometryDataSource
+    else:
+        assert source_type.__default__ is ColumnDataSource
+    assert sig.parameters["source"].kind == Parameter.KEYWORD_ONLY
+    assert sig.parameters["source"].default is None
 
     params = [param for param in list(sig.parameters.values())[1:] if param.kind == Parameter.POSITIONAL_OR_KEYWORD]
     assert tuple(param.name for param in params) == glyphclass._args[:len(params)]
@@ -450,3 +464,30 @@ def test_multi_scatter_rejects_geometry_source() -> None:
     with pytest.raises(ValueError, match="requires a ColumnarDataSource"):
         p.multi_scatter(source=source)
     assert p.renderers == []
+
+
+# Issue #16034
+def test_add_glyph_rejects_multi_scatter_geometry_source() -> None:
+    p = figure()
+    source = GeometryDataSource([point([1, 2])])
+    with pytest.raises(ValueError, match="MultiScatter requires a ColumnarDataSource"):
+        p.add_glyph(source, glyphs.MultiScatter())
+    assert p.renderers == []
+
+
+@pytest.mark.parametrize("coordinates, missing", [
+    (dict(xs=[[1, 2]]), "ys"),
+    (dict(ys=[[1, 2]]), "xs"),
+])
+def test_multi_scatter_reports_missing_default_coordinate(coordinates, missing) -> None:
+    p = figure()
+    p.multi_scatter(**coordinates)
+    issue, = check_integrity(p.references()).error
+    assert issue.name == "BAD_COLUMN_NAME"
+    assert f"{missing}='{missing}'" in issue.extra
+
+
+def test_multi_scatter_uses_explicit_coordinate_fields() -> None:
+    p = figure()
+    p.multi_scatter(xs="left", ys="top", source=dict(left=[[1, 2]], top=[[3, 4]]))
+    assert not check_integrity(p.references()).error

@@ -53,6 +53,7 @@ from .layouts import (
 )
 from .ranges import FactorRange, Range, Range1d
 from .renderers import GlyphRenderer, Renderer, TileRenderer
+from .renderers.glyph_renderer import ColumnSourceRenderer
 from .scales import Scale
 from .sources import IndexedDataSource
 from .tiles import TileSource
@@ -175,9 +176,10 @@ class Plot(LayoutDOM, BackgroundFill, BackgroundHatch, BorderLine, BorderFill, B
     def remove_tools(self, *tools: Tool) -> None: ...
 
     @overload
-    def add_glyph[GlyphType: Glyph](self, glyph: GlyphType, **kwargs: Any) -> GlyphRenderer[GlyphType]: ...
+    def add_glyph[GlyphType: Glyph, SourceType: IndexedDataSource](self, source_or_glyph: SourceType, glyph: GlyphType,
+        **kwargs: Any) -> GlyphRenderer[GlyphType, SourceType]: ...
     @overload
-    def add_glyph[GlyphType: Glyph](self, source: IndexedDataSource, glyph: GlyphType, **kwargs: Any) -> GlyphRenderer[GlyphType]: ...
+    def add_glyph[GlyphType: Glyph](self, source_or_glyph: GlyphType, **kwargs: Any) -> ColumnSourceRenderer[GlyphType]: ...
 
     @contextmanager
     def hold(self, *, render: bool) -> Generator[None]: ...

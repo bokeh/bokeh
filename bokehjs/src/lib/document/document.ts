@@ -219,6 +219,7 @@ export class Document implements Equatable {
   protected _roots: HasProps[]
   protected _all_models: Map<ID, HasProps>
   protected _new_models: Set<HasProps>
+  private _replacement_models?: Set<HasProps>
   protected _all_models_freeze_count: number
   protected readonly _sync_deferred = new WeakMap<Model, Set<string>>()
   protected _callbacks: Map<((event: DocumentEvent) => void) | ((event: DocumentChangedEvent) => void), boolean>
@@ -502,6 +503,10 @@ export class Document implements Equatable {
   }
 
   protected _schedule_recompute_all_models(): void {
+    // A decoded model may only become reachable in a later event of the patch.
+    if (this._hold_models_freeze) {
+      return
+    }
     const timeout = this._recompute_timeout
     if (isNaN(timeout) || timeout <= 0) {
       this._recompute_all_models()
@@ -533,24 +538,31 @@ export class Document implements Equatable {
     }
     for (const d of to_detach) {
       d.detach_document()
+      this._new_models.delete(d)
     }
     for (const model of to_attach) {
-      model.attach_document(this)
-      this._new_models.add(model)
+      this._attach_model(model)
     }
     this._all_models = recomputed
   }
 
-  partially_update_all_models(value: unknown): void {
-    const refs = new Set<HasProps>()
-    HasProps._value_record_references(value, refs, {recursive: false})
-    for (const ref of refs) {
-      if (!this._all_models.has(ref.id)) {
-        ref.attach_document(this)
-        this._new_models.add(ref)
-        this._all_models.set(ref.id, ref)
-      }
+  private _attach_model(model: HasProps): void {
+    model.attach_document(this)
+    if (this._replacement_models == null || !this._replacement_models.has(model)) {
+      this._new_models.add(model)
     }
+  }
+
+  partially_update_all_models(value: unknown): void {
+    // A patch can refer to descendants before the next full recomputation.
+    // Use the document's registry to stop at known models and break cycles.
+    HasProps._value_record_references(value, {
+      has: (ref) => this._all_models.has(ref.id),
+      add: (ref) => {
+        this._attach_model(ref)
+        this._all_models.set(ref.id, ref)
+      },
+    }, {recursive: true})
     this._schedule_recompute_all_models()
   }
 
@@ -785,6 +797,12 @@ export class Document implements Equatable {
     }
   }
 
+  private _deserializer(): Deserializer {
+    // The sender already knows the IDs that the deserializer registers in
+    // _all_models. Only locally attached models need an outbound definition.
+    return new Deserializer(this.resolver, this._all_models, (obj) => obj.attach_document(this))
+  }
+
   static from_json(doc_json: DocJson, options: DocumentFromJsonOptions = {}): Document {
     logger.debug("Creating Document from JSON")
     Document._handle_version(doc_json)
@@ -804,7 +822,7 @@ export class Document implements Equatable {
     doc.on_change(listener, true)
     try {
       try {
-        const deserializer = new Deserializer(resolver, doc._all_models, (obj) => obj.attach_document(doc))
+        const deserializer = doc._deserializer()
 
         const config = deserializer.decode(doc_json.config, buffers)
         assert(config instanceof DocumentConfig || config == null)
@@ -849,9 +867,14 @@ export class Document implements Equatable {
 
   replace_with_json(json: DocJson, buffers: Map<ID, ArrayBuffer> = new Map()): void {
     const replacement = Document.from_json(json, {buffers})
+    const {_replacement_models} = this
     try {
+      // RootAdded callbacks can send patches during the move. Only models
+      // received from the peer are already known to it.
+      this._replacement_models = sets.difference(replacement.all_models, replacement._new_models)
       replacement.destructively_move(this)
     } finally {
+      this._replacement_models = _replacement_models
       replacement.destroy()
     }
   }
@@ -873,7 +896,13 @@ export class Document implements Equatable {
     const serializer = new Serializer({references, binary: true})
     const patch = {events: serializer.encode(events)}
 
-    this._new_models.clear()
+    // A listener can split one setv() across patches. Only the models
+    // defined in this patch are now known to the receiver.
+    for (const model of this._new_models) {
+      if (serializer.get_ref(model) != null) {
+        this._new_models.delete(model)
+      }
+    }
     return patch
   }
 
@@ -884,23 +913,12 @@ export class Document implements Equatable {
       this._apply_json_patch(patch, buffers)
     } finally {
       this._hold_models_freeze = _hold_models_freeze
+      this._schedule_recompute_all_models()
     }
-    this._schedule_recompute_all_models()
   }
 
   protected _apply_json_patch(patch: Patch, buffers: Map<ID, ArrayBuffer> = new Map()): void {
-    const finalize = (obj: HasProps) => {
-      obj.attach_document(this)
-      this._new_models.add(obj)
-      this._all_models.set(obj.id, obj)
-      return () => {
-        this._new_models.delete(obj)
-        if (this._all_models.get(obj.id) == obj) {
-          this._all_models.delete(obj.id)
-        }
-      }
-    }
-    const deserializer = new Deserializer(this.resolver, this._all_models, finalize)
+    const deserializer = this._deserializer()
     const events = deserializer.decode(patch.events, buffers) as Decoded.DocumentChanged[]
 
     for (const event of events) {

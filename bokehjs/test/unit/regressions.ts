@@ -91,7 +91,7 @@ import type {XY} from "@bokehjs/core/util/bbox"
 import {div} from "@bokehjs/core/dom"
 import type {Color, Arrayable} from "@bokehjs/core/types"
 import type {DocJson, DocumentChangedEvent, DocumentEvent} from "@bokehjs/document"
-import {Document, ModelChangedEvent, MessageSentEvent} from "@bokehjs/document"
+import {Document, ModelChangedEvent, MessageSentEvent, RootAddedEvent} from "@bokehjs/document"
 import {DocumentReady, RangesUpdate} from "@bokehjs/core/bokeh_events"
 import {gridplot} from "@bokehjs/api/gridplot"
 import {Spectral11, Spectral6, Viridis11, Viridis256} from "@bokehjs/api/palettes"
@@ -2937,6 +2937,119 @@ ${view.host_selector} {
       expect_pixel(view, [2, 5], [255, 0, 0, 255])
       expect_pixel(view, [5, 5], [255, 255, 255, 255])
       expect_pixel(view, [8, 5], [255, 255, 255, 255])
+    })
+  })
+
+  describe("in issue #16034", () => {
+    it("keeps only the local range pending when a patch supplies two ranges", () => {
+      const plot = XYPlot.create()
+      const doc = new Document({roots: [plot], recompute_timeout: 0})
+      const local = Range1d.create({end: 24})
+      plot.extra_x_ranges = {local}
+      doc.apply_json_patch({
+        events: [
+          {kind: "ModelChanged", model: plot.ref(), attr: "x_range", new: {$type: "Range1d", $id: "x"}},
+          {kind: "ModelChanged", model: plot.ref(), attr: "y_range", new: {$type: "Range1d", $id: "y"}},
+        ],
+      })
+
+      const echo = new MessageSentEvent(doc, "ranges", [plot.x_range, plot.y_range, local])
+      expect(doc.create_json_patch([echo]).events).to.be.equal([{
+        kind: "MessageSent", msg_type: "ranges",
+        msg_data: [{id: "x"}, {id: "y"}, {$type: "Range1d", $id: local.id, end: 24}],
+      }])
+      doc.destroy()
+    })
+
+    for (const method of ["apply_json_patch", "replace_with_json"]) {
+      it(`reuses received ranges and sends unsent local ranges after ${method}()`, () => {
+        const remote = Range1d.create({end: 12})
+        const plot = XYPlot.create({x_range: remote})
+        const server = new Document({roots: [plot]})
+        const client = new Document()
+        const local = Range1d.create({end: 24})
+        client.on_change((event) => {
+          if (event instanceof RootAddedEvent) {
+            expect_instanceof(event.model, XYPlot)
+            event.model.y_range = local
+            const echo = new MessageSentEvent(client, "range", event.model.x_range)
+            expect(client.create_json_patch([echo]).events).to.be.equal([
+              {kind: "MessageSent", msg_type: "range", msg_data: remote.ref()},
+            ])
+          }
+        })
+
+        if (method == "apply_json_patch") {
+          client.apply_json_patch(server.create_json_patch([new RootAddedEvent(server, plot)]))
+        } else {
+          client.replace_with_json(server.to_json())
+        }
+
+        const [copy] = client.roots()
+        expect_instanceof(copy, XYPlot)
+        client.on_change((event) => {
+          if (event.sync) {
+            server.apply_json_patch(client.create_json_patch([event]))
+          }
+        })
+        copy.visible = false
+        // Reusing the range must not overwrite a newer value on the server.
+        remote.end = 42
+        copy.setv({x_range: local, y_range: copy.x_range})
+        expect(plot.x_range.id).to.be.equal(local.id)
+        expect(plot.y_range).to.be.identical(remote)
+        expect(remote.end).to.be.equal(42)
+        client.destroy()
+        server.destroy()
+      })
+    }
+
+    it("sends both new ranges when one setv is split into separate patches", () => {
+      const plot = XYPlot.create()
+      const sender = new Document({roots: [plot]})
+      const receiver = Document.from_json(sender.to_json())
+      sender.on_change((event) => receiver.apply_json_patch(sender.create_json_patch([event])), false)
+
+      const x_range = Range1d.create({end: 11})
+      const y_range = Range1d.create({end: 12})
+      plot.setv({x_range, y_range})
+
+      const [copy] = receiver.roots()
+      expect_instanceof(copy, XYPlot)
+      expect(copy.x_range.id).to.be.equal(x_range.id)
+      expect(copy.y_range.id).to.be.equal(y_range.id)
+      sender.destroy()
+      receiver.destroy()
+    })
+
+    it("updates the original child in a newly attached InitOnly list before document recomputation", () => {
+      class Parent extends Spacer {
+        declare readonly ranges: Range1d[]
+        static {
+          this.define<{ranges: p.InitOnly<Range1d[]>}>(({InitOnly, List, Ref}) => ({
+            ranges: [InitOnly(List(Ref(Range1d))), () => [Range1d.create()]],
+          }))
+        }
+      }
+
+      const root = Row.create()
+      const doc = new Document({roots: [root], recompute_timeout: Infinity})
+      const parent = Parent.create()
+      const {ranges} = parent
+      const [child] = ranges
+      root.children = [parent]
+      root.children = []
+
+      using traversal = spy_instance(parent, "syncable_properties")
+      const model = {$type: parent.type, $id: parent.id, ranges: [{$type: child.type, $id: child.id, end: 7}]}
+      doc.apply_json_patch({events: [{kind: "ModelChanged", model: root.ref(), attr: "children", new: [model]}]})
+      expect(traversal.called).to.be.false
+      expect(root.children[0]).to.be.identical(parent)
+      expect(parent.ranges).to.be.identical(ranges)
+      expect(parent.ranges[0]).to.be.identical(child)
+      expect(child.end).to.be.equal(7)
+      expect(doc.get_model_by_id(child.id)).to.be.identical(child)
+      doc.destroy()
     })
   })
 

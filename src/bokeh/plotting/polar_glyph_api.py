@@ -17,6 +17,7 @@ from ..models import (
     PolarSector,
     PolarText,
 )
+from ..models.sources import ColumnDataSource, IndexedDataSource
 from ._decorators import glyph_method
 from .glyph_api import resolve_marker_shortcut
 
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
     )
     from ..models.plots import PolarPlot
     from ..models.renderers import GlyphRenderer
+    from ..models.sources import DataDictLike
     from .glyph_api_types import (
         LineArgs,
         MultiLineArgs,
@@ -56,64 +58,76 @@ class PolarGlyphAPI:
         raise NotImplementedError
 
     @glyph_method(PolarScatter, preprocess=resolve_marker_shortcut)
-    def scatter(self,
+    def scatter[SourceType: IndexedDataSource = ColumnDataSource](self,
         radius: NumberArg = "radius",
         theta: PositionArg = "theta",
         size: SizeArg = 4,
         angle: AngleArg = 0.0,
         marker: MarkerArg = "circle",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[ScatterArgs],
-    ) -> GlyphRenderer[PolarScatter]:
+    ) -> GlyphRenderer[PolarScatter, SourceType]:
         """ Add screen-sized markers at radius and theta positions. Use angle for marker rotation. """
         raise NotImplementedError
 
     @glyph_method(PolarText)
-    def text(self,
+    def text[SourceType: IndexedDataSource = ColumnDataSource](self,
         radius: NumberArg = "radius",
         theta: PositionArg = "theta",
         text: StringArg = "text",
         angle: AngleArg = 0,
         x_offset: FloatArg = 0,
         y_offset: FloatArg = 0,
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[TextArgs],
-    ) -> GlyphRenderer[PolarText]:
+    ) -> GlyphRenderer[PolarText, SourceType]:
         """ Draw screen-sized text at radius and theta positions. Use angle for text rotation. """
         raise NotImplementedError
 
     @glyph_method(PolarLine)
-    def line(self,
+    def line[SourceType: IndexedDataSource = ColumnDataSource](self,
         radius: NumberArg = "radius",
         theta: PositionArg = "theta",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[LineArgs],
-    ) -> GlyphRenderer[PolarLine]:
+    ) -> GlyphRenderer[PolarLine, SourceType]:
         """ Join polar vertices with straight screen-space chords. """
         raise NotImplementedError
 
     @glyph_method(PolarPatch)
-    def patch(self,
+    def patch[SourceType: IndexedDataSource = ColumnDataSource](self,
         radius: NumberArg = "radius",
         theta: PositionArg = "theta",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[PatchArgs],
-    ) -> GlyphRenderer[PolarPatch]:
+    ) -> GlyphRenderer[PolarPatch, SourceType]:
         """ Fill polar subpaths joined by straight screen-space chords. """
         raise NotImplementedError
 
     @glyph_method(PolarMultiLine)
-    def multi_line(self,
+    def multi_line[SourceType: IndexedDataSource = ColumnDataSource](self,
         radius: Number1dArg = "radius",
         theta: Position1dArg = "theta",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[MultiLineArgs],
-    ) -> GlyphRenderer[PolarMultiLine]:
+    ) -> GlyphRenderer[PolarMultiLine, SourceType]:
         """ Draw independent trajectories from matching radius and theta rows. """
         raise NotImplementedError
 
     @glyph_method(PolarSector)
-    def polar_sector(self,
+    def polar_sector[SourceType: IndexedDataSource = ColumnDataSource](self,
         inner_radius: NumberArg = 0,
         outer_radius: NumberArg = "outer_radius",
         start_angle: NumberArg = "start_angle",
         end_angle: NumberArg = "end_angle",
+        *,
+        source: SourceType | DataDictLike | None = None,
         **kwargs: Unpack[PolarSectorArgs],
-    ) -> GlyphRenderer[PolarSector]:
+    ) -> GlyphRenderer[PolarSector, SourceType]:
         """ Draw annular cells using the plot's polar ranges and mapping. """
         raise NotImplementedError

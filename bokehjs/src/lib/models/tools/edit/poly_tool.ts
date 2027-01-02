@@ -6,6 +6,7 @@ import {isArray} from "core/util/types"
 import {assert} from "core/util/assert"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
 import type {XYGlyph} from "../../glyphs/xy_glyph"
+import type {EditableRenderer} from "./common"
 import {EditTool, EditToolView} from "./edit_tool"
 
 export abstract class PolyToolView extends EditToolView {
@@ -69,7 +70,7 @@ export namespace PolyTool {
   export type Attrs = p.AttrsOf<Props>
 
   export type Props = EditTool.Props & {
-    vertex_renderer: p.Property<GlyphRenderer<XYGlyph> | null>
+    vertex_renderer: p.Property<EditableRenderer<XYGlyph> | null>
   }
 }
 
@@ -81,7 +82,7 @@ export abstract class PolyTool extends EditTool {
 
   static {
     this.define<PolyTool.Props>(({Nullable, Ref}) => ({
-      vertex_renderer: [ Nullable(Ref(GlyphRenderer<XYGlyph>)), null ],
+      vertex_renderer: [ Nullable(Ref<EditableRenderer<XYGlyph>>(GlyphRenderer)), null ],
     }))
   }
 }

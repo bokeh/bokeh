@@ -6,7 +6,7 @@ import {isArray} from "core/util/types"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
 import {shift_value} from "./edit_tool"
 import {PolyTool, PolyToolView} from "./poly_tool"
-import type {XsYsGlyph} from "./common"
+import type {EditableRenderer, XsYsGlyph} from "./common"
 import {tool_icon_poly_draw} from "styles/icons.css"
 
 export class PolyDrawToolView extends PolyToolView {
@@ -276,7 +276,7 @@ export namespace PolyDrawTool {
   export type Props = PolyTool.Props & {
     drag: p.Property<boolean>
     num_objects: p.Property<number>
-    renderers: p.Property<GlyphRenderer<XsYsGlyph>[]>
+    renderers: p.Property<EditableRenderer<XsYsGlyph>[]>
   }
 }
 
@@ -292,7 +292,7 @@ export class PolyDrawTool extends PolyTool {
     this.define<PolyDrawTool.Props>(({Bool, Int, List, Ref}) => ({
       drag:        [ Bool, true ],
       num_objects: [ Int, 0 ],
-      renderers:   [ List(Ref(GlyphRenderer<XsYsGlyph>)), [] ],
+      renderers:   [ List(Ref<EditableRenderer<XsYsGlyph>>(GlyphRenderer)), [] ],
     }))
   }
 

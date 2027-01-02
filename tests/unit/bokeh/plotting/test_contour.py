@@ -398,7 +398,8 @@ def test_contour_rejects_incompatible_source_before_update(xyz_levels: XYZ_Level
 def test_contour_rejects_shared_source_before_update(xyz_levels: XYZ_Levels) -> None:
     x, y, z, levels = xyz_levels
     cr = from_contour(x, y, z, levels, fill_color="red", line_color="black")
-    source = cr.line_renderer.data_source = cr.fill_renderer.data_source
+    source = cr.fill_renderer.data_source
+    cr.line_renderer = cr.line_renderer.clone(data_source=source)
     original = source.data
     with pytest.raises(ValueError, match="separate fill and line sources"):
         cr.set_data(contour_data(x, y, np.asarray(z) + 0.5, levels))

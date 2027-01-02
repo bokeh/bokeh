@@ -341,7 +341,8 @@ Kind                       JavaScript/TypeScript type             Bokeh property
 ``Num``                    finite ``number``                      ``Num``
 ``Str``                    ``string``                             ``String``
 ``Null``                   ``null``                               ``Null``
-``Unknown``                ``unknown``                            ``Any``
+``AnyVal``                 ``unknown``                            ``Any``
+``Unknown``                ``unknown``                            ``AnyRef``
 ``Enum("a", "b")``         ``"a" | "b"``                          ``Enum("a", "b")``
 ``NonNegative(Float)``     ``number``                             ``NonNegative(Float)``
 ``Positive(Int)``          ``number``                             ``Positive(Int)``
@@ -366,6 +367,10 @@ Kind                       JavaScript/TypeScript type             Bokeh property
 
 ``Float`` accepts ``NaN`` and infinities. Use ``Num`` in Python and BokehJS
 for finite real values.
+
+Use ``AnyVal`` for data that cannot contain model references, such as values
+in a ``ColumnDataSource`` column. BokehJS skips these values during reference
+discovery. Use ``Unknown`` when a value may contain models.
 
 Kinds compose like their Python counterparts. For example, ``Either(Instance(Range), Auto)``
 in Python corresponds to ``Or(Ref(Range), Auto)`` in BokehJS, and the TypeScript type

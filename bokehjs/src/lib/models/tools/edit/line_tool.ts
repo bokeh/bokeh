@@ -2,9 +2,9 @@ import type * as p from "core/properties"
 import {isField} from "core/vectorization"
 import {dict} from "core/util/object"
 import {isArray} from "core/util/types"
-import type {Line} from "../../glyphs/line"
+import type {XYGlyph} from "../../glyphs/xy_glyph"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
-
+import type {EditableRenderer} from "./common"
 import {EditTool, EditToolView} from "./edit_tool"
 
 export abstract class LineToolView extends EditToolView {
@@ -42,7 +42,7 @@ export namespace LineTool {
   export type Attrs = p.AttrsOf<Props>
 
   export type Props = EditTool.Props & {
-    intersection_renderer: p.Property<GlyphRenderer<Line>>
+    intersection_renderer: p.Property<EditableRenderer<XYGlyph>>
   }
 }
 
@@ -54,7 +54,7 @@ export abstract class LineTool extends EditTool {
 
   static {
     this.define<LineTool.Props>(({Ref}) => ({
-      intersection_renderer: [ Ref(GlyphRenderer<Line>) ],
+      intersection_renderer: [ Ref<EditableRenderer<XYGlyph>>(GlyphRenderer) ],
     }))
   }
 }

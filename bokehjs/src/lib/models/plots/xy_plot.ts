@@ -18,7 +18,7 @@ import {Grid} from "../grids/grid"
 export namespace XYPlot {
   export type Attrs = p.AttrsOf<Props>
   export type Props = Omit<Plot.Props, "coordinate_system"> & {
-    coordinate_system: p.Property<CartesianMapping>
+    readonly coordinate_system: p.InitOnly<CartesianMapping>
     x_range: p.Property<Range>
     y_range: p.Property<Range>
 
@@ -43,7 +43,7 @@ export interface XYPlot extends XYPlot.Attrs {}
 export class XYPlot extends Plot {
   declare __view_type__: XYPlotView
   declare properties: XYPlot.Props
-  declare coordinate_system: CartesianMapping
+  declare readonly coordinate_system: CartesianMapping
 
   protected _axes(...sides: Side[]): Many<Axis> {
     return this._guides(Axis, ...sides)
@@ -96,8 +96,8 @@ export class XYPlot extends Plot {
   static {
     this.prototype.default_view = XYPlotView
 
-    this.define<XYPlot.Props>(({Bool, Dict, Num, Ref}) => ({
-      coordinate_system: [ Ref(CartesianMapping), () => CartesianMapping.create(), {once: true} ],
+    this.define<XYPlot.Props>(({Bool, Dict, InitOnly, Num, Ref}) => ({
+      coordinate_system: [ InitOnly(Ref(CartesianMapping)), () => CartesianMapping.create() ],
 
       x_range:           [ Ref(Range), () => DataRange1d.create() ],
       y_range:           [ Ref(Range), () => DataRange1d.create() ],

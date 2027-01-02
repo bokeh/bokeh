@@ -4,6 +4,8 @@ import {display} from "#framework/layouts"
 import {XYPlot} from "@bokehjs/models/plots/xy_plot"
 import {GlyphRenderer} from "@bokehjs/models/renderers/glyph_renderer"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import {GeometryDataSource} from "@bokehjs/models/sources/geometry_data_source"
+import {Scatter} from "@bokehjs/models/glyphs/scatter"
 
 import {create_glyph_view} from "./_util"
 import type {HitTestRect} from "@bokehjs/core/geometry"
@@ -12,6 +14,43 @@ import {MultiScatter, MultiScatterView} from "@bokehjs/models/glyphs/multi_scatt
 const {abs} = Math
 
 describe("MultiScatter", () => {
+  // Issue #16034
+  it("rejects a non-columnar source on a directly constructed renderer", () => {
+    const data_source = GeometryDataSource.create()
+    expect(() => GlyphRenderer.create({glyph: MultiScatter.create(), data_source})).to.throw(Error, /MultiScatter requires a ColumnarDataSource/)
+  })
+
+  it("rejects a non-columnar source before add_glyph attaches the renderer", () => {
+    const plot = XYPlot.create()
+    expect(() => plot.add_glyph(MultiScatter.create(), GeometryDataSource.create())).to.throw(Error, /MultiScatter requires a ColumnarDataSource/)
+    expect(plot.renderers).to.be.equal([])
+  })
+
+  it("allows nested columns and an explicit interaction glyph with add_glyph", () => {
+    const source = ColumnDataSource.create({data: {xs: [[1, 2]], ys: [[3, 4]]}})
+    const hover_glyph = MultiScatter.create({size: 10})
+    const renderer = XYPlot.create().add_glyph(MultiScatter.create(), source, {hover_glyph})
+    expect(renderer.data_source).to.be.identical(source)
+    expect(renderer.hover_glyph).to.be.identical(hover_glyph)
+  })
+
+  for (const attr of ["selection_glyph", "nonselection_glyph", "hover_glyph", "muted_glyph"] as const) {
+    it(`checks the source for an explicit ${attr}`, () => {
+      const data_source = GeometryDataSource.create()
+      const glyph = Scatter.create()
+      expect(() => GlyphRenderer.create({data_source, glyph, [attr]: MultiScatter.create()})).to.throw(Error, /MultiScatter requires a ColumnarDataSource/)
+    })
+  }
+
+  it("checks the source before replacing the glyph", () => {
+    const glyph = Scatter.create()
+    const renderer: GlyphRenderer = GlyphRenderer.create({glyph, data_source: GeometryDataSource.create()})
+    expect(() => {
+      renderer.glyph = MultiScatter.create()
+    }).to.throw(Error, /MultiScatter requires a ColumnarDataSource/)
+    expect(renderer.glyph).to.be.identical(glyph)
+  })
+
   for (const axis_type of ["linear", "log"] as const) {
     it(`dilates point hits by screen pixels on ${axis_type} axes`, async () => {
       const glyph = MultiScatter.create({size: {field: "size"}})

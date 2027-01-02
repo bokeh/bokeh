@@ -116,8 +116,14 @@ export type SignalsOf<Props> = {
   readonly [Key in keyof Props]: Props[Key] extends Property<infer T> ? VSignal<T> : never
 }
 
+export type PropertyDefinition<T, HP extends HasProps> = [
+  PropertyConstructor<T, HP> | PropertyAlias | Kind<T> | {type: PropertyConstructor<T, HP>, kind: Kind<T>},
+  (Unset | T | ((obj: HP) => T))?,
+  PropertyOptions<T, HP>?,
+]
+
 export type DefineOf<P, HP extends HasProps = HasProps> = {
-  [K in keyof P]: P[K] extends Property<infer T> ? [PropertyConstructor<T, HP> | PropertyAlias | Kind<T>, (Unset | T | ((obj: HP) => T))?, PropertyOptions<T, HP>?] : never
+  [K in keyof P]: P[K] extends Property<infer T> ? PropertyDefinition<T, HP> : never
 }
 
 export type DefaultsOf<P, HP extends HasProps = HasProps> = {
@@ -133,8 +139,6 @@ type DefaultFn<T> = (obj: HasProps) => T
 export type PropertyOptions<T, HP extends HasProps> = {
   internal?: boolean
   readonly?: boolean
-  /** Fixed after property initialization and included in serialization. */
-  once?: boolean
   convert?(value: T, obj: HP): T | undefined
   on_update?(value: T, obj: HP): void
 }
@@ -172,36 +176,16 @@ export abstract class Property<T = unknown> {
       throw new Error(`${this} is already initialized`)
     }
 
-    let attr_value: T | Unset = unset
-
     if (initial_value !== unset) {
-      attr_value = initial_value
       this._dirty = true
-    } else {
-      const value = this._default_override()
-      if (value !== unset) {
-        attr_value = value
-      } else {
-        let themed = false
-        if (global_theme != null) {
-          const value = global_theme.get(this.obj, this.attr) as T | undefined
-          if (value !== undefined) {
-            attr_value = value
-            themed = true
-          }
-        }
-
-        if (!themed) {
-          attr_value = this.default_value(this.obj)
-        }
-      }
     }
 
+    const value = this._apply_theme(initial_value === unset ? this._default_override() : initial_value)
+    const attr_value = value === unset ? this.default_value(this.obj) : value
+
     if (attr_value !== unset) {
-      if (this.kind.coerce != null) {
-        attr_value = this.kind.coerce(attr_value) as T
-      }
-      this._update(attr_value)
+      const coerced = this.kind.coerce != null ? this.kind.coerce(attr_value) as T : attr_value
+      this._update(coerced)
     } else {
       this._value = unset
     }
@@ -217,17 +201,10 @@ export abstract class Property<T = unknown> {
     }
   }
 
-  assert_writable(value: T): void {
-    if (this.once && this.initialized && !Object.is(value, this._value)) {
-      throw new Error(`${this} can only be set during initialization`)
-    }
-  }
+  assert_writable(_value: T): void {}
 
   set_value(val: T): void {
     this.assert_writable(val)
-    if (this.once && this.initialized) {
-      return
-    }
     if (!this._initialized) {
       this.initialize(val)
     } else {
@@ -241,6 +218,21 @@ export abstract class Property<T = unknown> {
 
   _default_override(): T | Unset {
     return unset
+  }
+
+  protected _apply_theme(value: T | Unset): T | Unset {
+    if (value !== unset) {
+      return value
+    }
+    const themed = global_theme?.get(this.obj, this.attr) as T | undefined
+    if (themed === undefined) {
+      return unset
+    }
+    return themed
+  }
+
+  should_serialize(include_defaults: boolean): boolean {
+    return (include_defaults || this.dirty) && !(this.readonly && this.is_unset)
   }
 
   private _dirty: boolean = false
@@ -264,7 +256,6 @@ export abstract class Property<T = unknown> {
 
   /*readonly*/ internal: boolean
   readonly: boolean
-  readonly once: boolean
 
   convert?(value: T, obj: HasProps): T | undefined
   on_update?(value: T, obj: HasProps): void
@@ -277,7 +268,6 @@ export abstract class Property<T = unknown> {
     this.change = new Signal0(this.obj, "change")
     this.internal = options.internal ?? false
     this.readonly = options.readonly ?? false
-    this.once = options.once ?? false
     this.convert = options.convert
     this.on_update = options.on_update
     this.may_have_refs = kind.may_have_refs()
@@ -345,6 +335,34 @@ export function Alias(attr: string) {
 //
 
 export class PrimitiveProperty<T> extends Property<T> {}
+
+/** A serialized property fixed at initialization. Themes that supply it raise an error. */
+export class InitOnly<T> extends PrimitiveProperty<T> {
+  override should_serialize(): boolean {
+    return !this.is_unset
+  }
+
+  protected override _apply_theme(value: T | Unset): T | Unset {
+    if (global_theme?.get(this.obj, this.attr) !== undefined) {
+      throw new Error(`Cannot theme ${this} because it can only be set during initialization`)
+    }
+    return value
+  }
+
+  override assert_writable(value: T): void {
+    if (this.initialized && !Object.is(value, this._value)) {
+      throw new Error(`${this} can only be set during initialization`)
+    }
+  }
+
+  override set_value(value: T): void {
+    if (this.initialized) {
+      this.assert_writable(value)
+    } else {
+      super.set_value(value)
+    }
+  }
+}
 
 export class Font extends PrimitiveProperty<string> {
   override _default_override(): string | Unset {

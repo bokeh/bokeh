@@ -3,6 +3,7 @@ import {isField} from "core/vectorization"
 import {Dimensions} from "core/enums"
 import {dict} from "core/util/object"
 import {GlyphRenderer} from "../../renderers/glyph_renderer"
+import type {EditableRenderer} from "./common"
 import {LineTool, LineToolView} from "./line_tool"
 import type * as p from "core/properties"
 import {tool_icon_line_edit} from "styles/icons.css"
@@ -149,7 +150,7 @@ export namespace LineEditTool {
 
   export type Props = LineTool.Props & {
     dimensions: p.Property<Dimensions>
-    renderers: p.Property<GlyphRenderer<Line>[]>
+    renderers: p.Property<EditableRenderer<Line>[]>
   }
 }
 
@@ -163,7 +164,7 @@ export class LineEditTool extends LineTool {
     this.prototype.default_view = LineEditToolView
     this.define<LineEditTool.Props>(({List, Ref}) => ({
       dimensions: [ Dimensions, "both" ],
-      renderers:  [ List(Ref(GlyphRenderer<Line>)), [] ],
+      renderers:  [ List(Ref<EditableRenderer<Line>>(GlyphRenderer)), [] ],
     }))
   }
 

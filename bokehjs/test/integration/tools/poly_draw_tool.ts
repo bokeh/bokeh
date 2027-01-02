@@ -3,8 +3,7 @@ import type {Point} from "#framework/interactive"
 import {actions, xy} from "#framework/interactive"
 
 import {PolyDrawTool} from "@bokehjs/models/tools/edit/poly_draw_tool"
-import type {GlyphRenderer} from "@bokehjs/models"
-import type {XsYsGlyph} from "@bokehjs/models/tools/edit/common"
+import type {EditableRenderer, XsYsGlyph} from "@bokehjs/models/tools/edit/common"
 import type {Figure} from "@bokehjs/api/figure"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 
@@ -14,7 +13,7 @@ type Frame = {x0: number, y0: number, x1: number, y1: number}
 
 type Shape = {xs: number[], ys: number[]}
 
-type Builder = (p: Figure, shapes: Shape[], color: string) => GlyphRenderer<XsYsGlyph>
+type Builder = (p: Figure, shapes: Shape[], color: string) => EditableRenderer<XsYsGlyph>
 
 type Case = {
   title: string

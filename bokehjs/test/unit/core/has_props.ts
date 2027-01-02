@@ -8,7 +8,7 @@ import {Serializer} from "@bokehjs/core/serialization/serializer"
 import {Deserializer} from "@bokehjs/core/serialization/deserializer"
 import {ModelResolver} from "@bokehjs/core/resolvers"
 import {default_resolver} from "@bokehjs/base"
-import type * as p from "@bokehjs/core/properties"
+import * as p from "@bokehjs/core/properties"
 import {keys} from "@bokehjs/core/util/object"
 import {has_refs} from "@bokehjs/core/util/refs"
 import {LegendItem} from "@bokehjs/models"
@@ -837,20 +837,20 @@ describe("core/has_props module", () => {
   })
 })
 
-namespace OnceModel {
+namespace InitOnlyModel {
   export type Props = HasProps.Props & {
-    fixed: p.Property<number>
-    mutable: p.Property<number>
+    fixed: p.InitOnly<number>
+    mutable: p.Property<number | null>
     readonly_value: p.Property<number>
   }
 }
-interface OnceModel extends p.AttrsOf<OnceModel.Props> {}
-class OnceModel extends HasProps {
-  declare properties: OnceModel.Props
+interface InitOnlyModel extends p.AttrsOf<InitOnlyModel.Props> {}
+class InitOnlyModel extends HasProps {
+  declare properties: InitOnlyModel.Props
   static {
-    this.define<OnceModel.Props>(({Float}) => ({
-      fixed: [Float, 1, {once: true}],
-      mutable: [Float, 0],
+    this.define<InitOnlyModel.Props>(({Float, InitOnly, Nullable}) => ({
+      fixed: [InitOnly(Float), 1],
+      mutable: [Nullable(Float), 0],
       readonly_value: [Float, 2, {readonly: true}],
     }))
   }
@@ -858,17 +858,18 @@ class OnceModel extends HasProps {
 
 describe("construction-only properties", () => {
   it("accepts defaults, explicit initialization and deserialization", () => {
-    const defaults = OnceModel.create()
-    const explicit = OnceModel.create({fixed: 3})
+    const defaults = InitOnlyModel.create()
+    const explicit = InitOnlyModel.create({fixed: 3})
     expect(defaults.fixed).to.be.equal(1)
     expect(explicit.fixed).to.be.equal(3)
     const cloned = explicit.clone()
     expect(cloned.fixed).to.be.equal(3)
     expect(() => cloned.fixed = 4).to.throw(Error, /initialization/)
     const encoded = new Serializer().encode(defaults)
+    expect(encoded).to.be.equal({$type: defaults.type, $id: defaults.id, fixed: 1})
     const resolver = new ModelResolver(default_resolver)
-    resolver.register(OnceModel)
-    const decoded = new Deserializer(resolver).decode(encoded) as OnceModel
+    resolver.register(InitOnlyModel)
+    const decoded = new Deserializer(resolver).decode(encoded) as InitOnlyModel
     expect(decoded.fixed).to.be.equal(1)
     expect(() => decoded.fixed = 4).to.throw(Error, /initialization/)
     // Existing readonly behavior is independent of construction-only assignment.
@@ -876,10 +877,28 @@ describe("construction-only properties", () => {
     expect(defaults.readonly_value).to.be.equal(5)
   })
 
+  it("rejects themes that supply a construction-only property", () => {
+    try {
+      p.use_theme({get: (_obj, attr) => attr == "fixed" ? 4 : undefined})
+      expect(() => InitOnlyModel.create()).to.throw(Error, /Cannot theme .*\.fixed/)
+      expect(() => InitOnlyModel.create({fixed: 3})).to.throw(Error, /Cannot theme .*\.fixed/)
+
+      p.use_theme({get: (_obj, attr) => attr == "mutable" ? 4 : undefined})
+      const model = InitOnlyModel.create()
+      expect(model.fixed).to.be.equal(1)
+      expect(model.mutable).to.be.equal(4)
+
+      p.use_theme({get: (_obj, attr) => attr == "mutable" ? null : undefined})
+      expect(InitOnlyModel.create().mutable).to.be.equal(null)
+    } finally {
+      p.use_theme()
+    }
+  })
+
   for (const silent of [false, true]) {
     for (const map of [false, true]) {
       it(`rejects ${map ? "Map" : "object"} updates atomically with silent=${silent}`, () => {
-        const model = OnceModel.create()
+        const model = InitOnlyModel.create()
         const updates = {mutable: 9, fixed: 2}
         expect(() => model.setv(map ? new Map(Object.entries(updates)) : updates, {silent})).to.throw(Error, /initialization/)
         expect(model.mutable).to.be.equal(0)
@@ -891,23 +910,39 @@ describe("construction-only properties", () => {
   }
 
   it("rejects direct or forced replacement but accepts the current value", () => {
-    const model = OnceModel.create()
+    const model = InitOnlyModel.create()
     expect(() => model.properties.fixed.set_value(2)).to.throw(Error, /initialization/)
     expect(() => model.setv({fixed: 2}, {check_eq: false})).to.throw(Error, /initialization/)
     model.fixed = 1
     expect(model.fixed).to.be.equal(1)
+  })
+
+  it("supports internal properties and preserves their validation", () => {
+    class InternalModel extends HasProps {
+      static {
+        this.internal<{fixed: p.InitOnly<string>}>(({InitOnly, Str}) => ({
+          fixed: [InitOnly(Str), "initial"],
+        }))
+      }
+    }
+
+    const {fixed} = InternalModel.create().properties
+    expect_instanceof(fixed, p.InitOnly)
+    expect(fixed.syncable).to.be.false
+    expect(fixed.valid(1)).to.be.false
+    expect(fixed.get_value()).to.be.equal("initial")
+    expect(() => fixed.set_value("replacement")).to.throw(Error, /initialization/)
   })
 })
 
 describe("construction-only conversion", () => {
   it("does not rerun conversion when the initialized value is reapplied", () => {
     let conversions = 0
-    class ConvertedOnce extends HasProps {
+    class ConvertedInitOnly extends HasProps {
       declare fixed: number[]
       static {
-        this.define<{fixed: p.Property<number[]>}>(({List, Float}) => ({
-          fixed: [List(Float), [1], {
-            once: true,
+        this.define<{fixed: p.InitOnly<number[]>}>(({Float, InitOnly, List}) => ({
+          fixed: [InitOnly(List(Float)), [1], {
             convert: (value) => {
               conversions++
               return [...value]
@@ -916,7 +951,7 @@ describe("construction-only conversion", () => {
         }))
       }
     }
-    const model = ConvertedOnce.create()
+    const model = ConvertedInitOnly.create()
     const value = model.fixed
     model.setv({fixed: value}, {silent: true})
     expect(model.fixed).to.be.identical(value)
@@ -925,10 +960,68 @@ describe("construction-only conversion", () => {
 })
 
 describe("construction-only property deserialization", () => {
+  for (const value of [{x: 1}, new Map([[1, 2]]), new Set([1]), new Uint8Array([1]), new ArrayBuffer(8)]) {
+    it(`retains an InitOnly ${value.constructor.name} when a known model is defined again`, () => {
+      class Fixed extends HasProps {
+        declare items: unknown
+        static {
+          this.define<{items: p.InitOnly<unknown>}>(({InitOnly, Unknown}) => ({
+            items: [InitOnly(Unknown), () => value],
+          }))
+        }
+      }
+      const model = Fixed.create()
+      const resolver = new ModelResolver(null, [Fixed])
+      const decoder = new Deserializer(resolver, new Map([[model.id, model]]))
+      const encoded = new Serializer().encode(model)
+      expect(decoder.decode(JSON.parse(JSON.stringify(encoded)))).to.be.identical(model)
+      expect(model.items).to.be.identical(value)
+    })
+  }
+
+  it("decodes nested models without reading the contents of the original InitOnly list", () => {
+    class Parent extends HasProps {
+      declare children: TestModel[]
+      static {
+        this.define<{children: p.InitOnly<TestModel[]>}>(({InitOnly, List, Ref}) => ({
+          children: [InitOnly(List(Ref(TestModel))), []],
+        }))
+      }
+    }
+
+    const child = TestModel.create()
+    const parent = Parent.create({children: [child]})
+    const {children} = parent
+    Object.defineProperty(children, 0, {get() { throw new Error("read original list") }})
+    const resolver = new ModelResolver(null, [Parent, TestModel])
+    const refs = new Map<string, HasProps>([[parent.id, parent], [child.id, child]])
+    const decoder = new Deserializer(resolver, refs)
+    decoder.decode({$type: parent.type, $id: parent.id, children: [{$type: child.type, $id: child.id, p0: 12}]})
+    expect(parent.children).to.be.identical(children)
+    expect(child.p0).to.be.equal(12)
+  })
+
+  it("still rejects a different InitOnly scalar or model reference in a redefinition", () => {
+    class FixedRef extends InitOnlyModel {
+      static {
+        this.define<{child: p.InitOnly<TestModel>}>(({InitOnly, Ref}) => ({
+          child: [InitOnly(Ref(TestModel)), () => TestModel.create()],
+        }))
+      }
+    }
+    const model = FixedRef.create()
+    const resolver = new ModelResolver(null, [FixedRef, TestModel])
+    const decoder = new Deserializer(resolver, new Map([[model.id, model]]))
+    const definition = {$type: model.type, $id: model.id, mutable: 9}
+    expect(() => decoder.decode({...definition, fixed: 4})).to.throw(Error, /initialization/)
+    expect(() => decoder.decode({...definition, child: new Serializer().encode(TestModel.create())})).to.throw(Error, /initialization/)
+    expect(model.mutable).to.be.equal(0)
+  })
+
   it("allows redefinition with the same value and restores other attributes after failure", () => {
-    const model = OnceModel.create()
+    const model = InitOnlyModel.create()
     const resolver = new ModelResolver(default_resolver)
-    resolver.register(OnceModel)
+    resolver.register(InitOnlyModel)
     const decoder = new Deserializer(resolver, new Map([[model.id, model]]))
     const definition = {$type: model.type, $id: model.id, fixed: 1, mutable: 5}
     expect(decoder.decode(definition)).to.be.identical(model)

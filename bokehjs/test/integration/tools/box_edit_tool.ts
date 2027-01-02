@@ -2,10 +2,9 @@ import {display, fig, grid} from "#framework/layouts"
 import type {Point} from "#framework/interactive"
 import {PlotActions, actions, xy} from "#framework/interactive"
 
-import type {BoxLikeGlyph} from "@bokehjs/models/tools/edit/box_edit_tool"
 import {ColumnDataSource} from "@bokehjs/models/sources/column_data_source"
+import type {BoxLikeGlyphRenderer} from "@bokehjs/models/tools/edit/box_edit_tool"
 import {BoxEditTool} from "@bokehjs/models/tools/edit/box_edit_tool"
-import type {GlyphRenderer} from "@bokehjs/models"
 import type {Figure} from "@bokehjs/api/figure"
 import type {XYPlotView} from "@bokehjs/models/plots/xy_plot_canvas"
 
@@ -16,7 +15,7 @@ type Frame = {x0: number, y0: number, x1: number, y1: number}
 // extent of a box in data coordinates
 type Bounds = {left: number, right: number, bottom: number, top: number}
 
-type Builder = (p: Figure, bs: Bounds[], color: string) => GlyphRenderer<BoxLikeGlyph>
+type Builder = (p: Figure, bs: Bounds[], color: string) => BoxLikeGlyphRenderer
 
 type Case = {
   title: string
@@ -31,7 +30,7 @@ type Case = {
 
 describe("BoxEditTool", () => {
   describe("should support moving", () => {
-    async function move<T extends BoxLikeGlyph>(glyph: (p: Figure) => GlyphRenderer<T>, height: number = 200) {
+    async function move(glyph: (p: Figure) => BoxLikeGlyphRenderer, height: number = 200) {
       const box_edit = BoxEditTool.create()
       const p = fig([200, height], {
         x_range: [-1, 2],

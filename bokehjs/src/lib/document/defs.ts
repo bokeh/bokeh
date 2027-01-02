@@ -33,6 +33,7 @@ export type KindRef =
 
 export type PropertyDef = {
   name: string
+  type?: "InitOnly"
   kind: KindRef
   default?: unknown
 }
@@ -136,7 +137,9 @@ function finalize_def(def: ModelDef, model: typeof HasProps, deserializer: Deser
 
   for (const prop of def.properties ?? []) {
     const kind = kind_of(prop.kind)
-    model.define<any>({[prop.name]: [kind, decode(prop.default)]})
+    model.define<any>(({InitOnly}) => ({
+      [prop.name]: [prop.type == "InitOnly" ? InitOnly(kind) : kind, decode(prop.default)],
+    }))
   }
 
   for (const prop of def.overrides ?? []) {

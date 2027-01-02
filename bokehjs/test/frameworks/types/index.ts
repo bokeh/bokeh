@@ -4,12 +4,13 @@ import {h} from "vue"
 import "./vue_components.js"
 import "./scatter_declarations.js"
 import "./glyph_views.js"
+import "./edit_tools.js"
 
 import {
   ColumnDataSource, Document, ModelResolver, MountError, MountSource, Plotting, Range1d,
   mount, publish_mount_error, register_models, register_standard_models, server_document, when_mounted,
 } from "@bokeh/bokehjs"
-import type {BokehMount, ClientSession, ServerDocumentOptions, properties as p} from "@bokeh/bokehjs"
+import type {BokehMount, ClientSession, Plot, ServerDocumentOptions, properties as p} from "@bokeh/bokehjs"
 import {SessionMountController} from "@bokeh/framework"
 import type {BokehSessionSource} from "@bokeh/framework"
 import {Bokeh as ReactBokeh, BokehDocument as ReactBokehDocument, BokehRoot as ReactBokehRoot, BokehSession as ReactBokehSession} from "@bokeh/react"
@@ -22,8 +23,10 @@ import type {BokehDocumentElement, BokehElement, BokehRootElement, BokehSessionE
 
 const source = ColumnDataSource.create({data: {x: [0, 1], y: [1, 0]}})
 const plot = Plotting.figure({tools: []})
-plot.line({field: "x"}, {field: "y"}, {source})
 const detail = Plotting.figure({tools: [], x_range: plot.x_range})
+const base_plot: Plot = plot
+// @ts-expect-error The coordinate system stays readonly through the base Plot type.
+base_plot.coordinate_system = detail.coordinate_system
 detail.scatter({field: "x"}, {field: "y"}, {source})
 const roots = [plot, detail]
 const roots_document = new Document({roots})

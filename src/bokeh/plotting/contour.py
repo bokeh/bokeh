@@ -248,23 +248,23 @@ def from_contour(
     contour_renderer.set_data(new_contour_data)
 
     if new_contour_data.fill_data:
-        glyph = cast(Any, contour_renderer.fill_renderer.glyph)
+        fill_glyph = contour_renderer.fill_renderer.glyph
         for name, value in visuals.items():
-            setattr(glyph, name, value)
+            setattr(fill_glyph, name, value)
 
-        cds = cast(ColumnDataSource, contour_renderer.fill_renderer.data_source)
+        cds = contour_renderer.fill_renderer.data_source
         for name, value in fill_cds.data.items():
             cds.add(cast(Sequence[Any], value), name)
 
-        glyph.line_alpha = 0  # Don't display lines around fill.
-        glyph.line_width = 0
+        fill_glyph.line_alpha = 0  # Don't display lines around fill.
+        fill_glyph.line_width = 0
 
     if new_contour_data.line_data:
-        glyph = contour_renderer.line_renderer.glyph
+        line_glyph = contour_renderer.line_renderer.glyph
         for name, value in line_visuals.items():
-            setattr(glyph, name, value)
+            setattr(line_glyph, name, value)
 
-        cds = cast(ColumnDataSource, contour_renderer.line_renderer.data_source)
+        cds = contour_renderer.line_renderer.data_source
         for name, value in line_cds.data.items():
             cds.add(cast(Sequence[Any], value), name)
 

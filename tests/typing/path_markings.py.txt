@@ -42,8 +42,8 @@ def add_glyph_preserves_path_hosts() -> None:
     plot = XYPlot()
     segment = plot.add_glyph(Segment())
     line = plot.add_glyph(ColumnDataSource(), glyph=Line())
-    assert_type(segment, GlyphRenderer[Segment])
-    assert_type(line, GlyphRenderer[Line])
+    assert_type(segment, GlyphRenderer[Segment, ColumnDataSource])
+    assert_type(line, GlyphRenderer[Line, ColumnDataSource])
     assert_type(segment.add_arrowheads(), PathPlacement)
     assert_type(line.add_arrowheads(at=[0.25, 0.75]), PathPlacement)
 

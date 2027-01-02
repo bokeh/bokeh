@@ -710,6 +710,8 @@ def test_cartesian_roundtrip_and_range_patch() -> None:
     assert cp.x_range is cq.x_range
     assert isinstance(cp.coordinate_system, CartesianMapping)
     assert cp.coordinate_system is not cq.coordinate_system
+    assert cp.coordinate_system.id == p.coordinate_system.id
+    assert cq.coordinate_system.id == q.coordinate_system.id
     assert cp.coordinate_system.references() == {cp.coordinate_system}
     mapping = cp.coordinate_system
     from bokeh.document.events import ModelChangedEvent
@@ -736,7 +738,7 @@ def test_cartesian_mapping_cannot_be_replaced_by_patch(explicit: bool) -> None:
     target = clone.roots[0]
     mapping = target.coordinate_system
     event = ModelChangedEvent(clone, target, "coordinate_system", CartesianMapping())
-    with pytest.raises(RuntimeError, match="readonly"):
+    with pytest.raises(RuntimeError, match="can only be set during initialization"):
         clone.apply_json_patch(patch_doc([event]).content)
     assert target.coordinate_system is mapping
 
@@ -747,7 +749,7 @@ def test_cartesian_mapping_cannot_be_replaced_by_theme(explicit: bool) -> None:
 
     p = XYPlot(**({"coordinate_system": CartesianMapping()} if explicit else {}))
     mapping = p.coordinate_system
-    with pytest.raises(RuntimeError, match="readonly"):
+    with pytest.raises(RuntimeError, match=r"Cannot theme XYPlot\.coordinate_system"):
         p.apply_theme({"coordinate_system": CartesianMapping()})
     assert p.coordinate_system is mapping
     p.apply_theme({"background_fill_color": "red"})
@@ -775,6 +777,6 @@ def test_xy_plot_deserialization_allows_implicit_default_mapper() -> None:
     clone = Document.from_json(encoded)
     p = clone.roots[0]
     assert isinstance(p, XYPlot)
-    assert isinstance(p.coordinate_system, CartesianMapping)
-    with pytest.raises(RuntimeError, match="readonly"):
+    with pytest.raises(RuntimeError, match="can only be set during initialization"):
         p.set_from_json("coordinate_system", CartesianMapping())
+    assert isinstance(p.coordinate_system, CartesianMapping)
