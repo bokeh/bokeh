@@ -5,6 +5,7 @@ on:
     types: [opened]
 
 permissions:
+  contents: read
   issues: write
 
 concurrency:
@@ -16,6 +17,12 @@ jobs:
     if: github.repository == 'bokeh/bokeh' && !contains(github.event.issue.labels.*.name, 'TRIAGE')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/triage_issue.py
+          sparse-checkout-cone-mode: false
+
       - name: Get a read-only team token
         id: team
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -26,50 +33,7 @@ jobs:
           permission-members: read
 
       - name: Label new issues from outside @bokeh/dev
-        shell: python
         env:
           MEMBERS_TOKEN: ${{ steps.team.outputs.token }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          import json
-          import os
-          import subprocess
-          from pathlib import Path
-
-          def api(token, *args):
-              if not token:
-                  raise ValueError("Missing GitHub token")
-              env = dict(os.environ, GH_TOKEN=token)
-              return json.loads(subprocess.check_output(["gh", "api", *args], env=env))
-
-          def get_all(token, path):
-              pages = api(token, "--paginate", "--slurp", f"{path}?per_page=100")
-              if not pages or not all(isinstance(page, list) for page in pages):
-                  raise ValueError(f"Invalid response from {path}")
-              return [item for page in pages for item in page]
-
-          def triage(issue):
-              author = issue["user"]["id"]
-              if type(author) is not int or type(issue["number"]) is not int:
-                  raise ValueError("Invalid issue author or number")
-
-              # A per-user 404 can also mean the team is inaccessible. Require the full roster.
-              members = get_all(os.environ.pop("MEMBERS_TOKEN"), "orgs/bokeh/teams/dev/members")
-              if not members or not all(type(member["id"]) is int for member in members):
-                  raise ValueError("Missing or invalid @bokeh/dev roster")
-              if any(member["id"] == author for member in members):
-                  return
-
-              # A delayed or repeated run must respect an earlier TRIAGE removal.
-              token = os.environ["GH_TOKEN"]
-              path = f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/{issue['number']}"
-              for event in get_all(token, f"{path}/events"):
-                  if event["event"] in ("labeled", "unlabeled") and event["label"]["name"] == "TRIAGE":
-                      return
-
-              labels = api(token, "--method", "POST", f"{path}/labels", "-f", "labels[]=TRIAGE")
-              if not any(label["name"] == "TRIAGE" for label in labels):
-                  raise RuntimeError("GitHub did not add TRIAGE")
-
-          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
-          triage(event["issue"])
+        run: python3 tools/ci/triage_issue.py

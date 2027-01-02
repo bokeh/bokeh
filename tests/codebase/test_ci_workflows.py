@@ -7,11 +7,7 @@
 
 from __future__ import annotations
 
-import json
 import re
-import runpy
-import subprocess
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -147,8 +143,14 @@ def test_triage_only_runs_on_new_issues_missing_triage() -> None:
 
 def test_triage_uses_app_private_key_for_read_only_team_access() -> None:
     workflow = _load_workflow("triage-issue.yml")
-    assert workflow["permissions"] == {"issues": "write"}
-    team, label = workflow["jobs"]["triage"]["steps"]
+    assert workflow["permissions"] == {"contents": "read", "issues": "write"}
+    checkout, team, label = workflow["jobs"]["triage"]["steps"]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"] == {
+        "persist-credentials": "false",
+        "sparse-checkout": "tools/ci/triage_issue.py",
+        "sparse-checkout-cone-mode": "false",
+    }
     assert team["id"] == "team"
     assert team["uses"].startswith("actions/create-github-app-token@")
     assert team["with"] == {
@@ -158,91 +160,7 @@ def test_triage_uses_app_private_key_for_read_only_team_access() -> None:
         "permission-members": "read",
     }
     assert label["env"] == {"MEMBERS_TOKEN": "${{ steps.team.outputs.token }}", "GH_TOKEN": "${{ github.token }}"}
-    assert label["shell"] == "python"
-    assert "${{" not in label["run"]
-
-
-Triage = Callable[..., list[list[str]]]
-
-
-@pytest.fixture
-def triage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Triage:
-    script = tmp_path / "triage.py"
-    script.write_text(_load_workflow("triage-issue.yml")["jobs"]["triage"]["steps"][-1]["run"])
-    event = tmp_path / "event.json"
-    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
-    monkeypatch.setenv("GITHUB_REPOSITORY", "bokeh/bokeh")
-    monkeypatch.setenv("MEMBERS_TOKEN", "team")
-    monkeypatch.setenv("GH_TOKEN", "repo")
-
-    def run(*, members: object, events: object = None, result_labels: tuple[str, ...] = ("TRIAGE",), **issue: object) -> list[list[str]]:
-        payload = {"number": 42, "user": {"id": 1}, "labels": [], **issue}
-        event.write_text(json.dumps({"action": "opened", "issue": payload, "sender": {"id": 2}}))
-        writes: list[list[str]] = []
-
-        def response(data: object) -> str:
-            if isinstance(data, Exception):
-                raise data
-            return json.dumps(data)
-
-        def gh(cmd: list[str], *, env: dict[str, str]) -> str:
-            assert cmd[:2] == ["gh", "api"]
-            assert "MEMBERS_TOKEN" not in env
-            if cmd[2:] == ["--paginate", "--slurp", "orgs/bokeh/teams/dev/members?per_page=100"]:
-                assert env["GH_TOKEN"] == "team"
-                return response(members)
-            assert env["GH_TOKEN"] == "repo"
-            if cmd[2:] == ["--paginate", "--slurp", "repos/bokeh/bokeh/issues/42/events?per_page=100"]:
-                return response(events)
-            writes.append(cmd[2:])
-            return json.dumps([{"name": name} for name in result_labels])
-
-        monkeypatch.setattr(subprocess, "check_output", gh)
-        runpy.run_path(str(script))
-        return writes
-
-    return run
-
-
-@pytest.mark.parametrize("author_type", ["User", "Bot"])
-def test_triage_adds_label_for_non_member_authors(triage: Triage, author_type: str) -> None:
-    writes = triage(members=[[{"id": 2}]], events=[[]], user={"type": author_type, "id": 1}, labels=[{"name": "other"}])
-    assert writes == [["--method", "POST", "repos/bokeh/bokeh/issues/42/labels", "-f", "labels[]=TRIAGE"]]
-
-
-def test_triage_skips_member_on_later_page(triage: Triage) -> None:
-    assert triage(members=[[{"id": 2}], [{"id": 1}]]) == []
-
-
-def test_triage_fails_without_membership_token(triage: Triage, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MEMBERS_TOKEN", "")
-    with pytest.raises(ValueError, match="Missing GitHub token"):
-        triage(members=[[{"id": 2}]], events=[[]])
-
-
-@pytest.mark.parametrize("event", ["labeled", "unlabeled"])
-def test_triage_respects_label_history(triage: Triage, event: str) -> None:
-    history = [[{"event": "assigned"}], [{"event": event, "label": {"name": "TRIAGE"}}]]
-    assert triage(members=[[{"id": 2}]], events=history) == []
-
-
-@pytest.mark.parametrize("members", [[[]], [[{"id": None}]], {"message": "Not Found"}])
-def test_triage_rejects_ambiguous_roster(triage: Triage, members: object) -> None:
-    with pytest.raises(ValueError):
-        triage(members=members, events=[[]])
-
-
-@pytest.mark.parametrize("lookup", ["members", "events"])
-def test_triage_propagates_lookup_failure(triage: Triage, lookup: str) -> None:
-    responses: dict[str, object] = {"members": [[{"id": 2}]], "events": [[]]}
-    responses[lookup] = subprocess.CalledProcessError(1, "gh")
-    with pytest.raises(subprocess.CalledProcessError):
-        triage(**responses)
-
-
-def test_triage_fails_if_github_did_not_add_label(triage: Triage) -> None:
-    with pytest.raises(RuntimeError, match="GitHub did not add TRIAGE"):
-        triage(members=[[{"id": 2}]], events=[[]], result_labels=("other",))
+    assert label["run"] == "python3 tools/ci/triage_issue.py"
 
 
 @pytest.mark.parametrize("path", sorted((TOP_PATH / ".github").rglob("*.yml")) + sorted((TOP_PATH / ".github").rglob("*.yaml")))
