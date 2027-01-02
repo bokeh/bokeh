@@ -1027,7 +1027,9 @@ side of a communications channel while it was being removed on the other end.\
             if name not in data_models:
                 data_models[name] = model = by_name.get(name, model)
                 remaining.extend(base for base in _data_model_bases(model) if is_DataModel(base))
-        return _data_models_in_dependency_order(reversed(data_models.values()))
+        # Clients decode defaults while they define models, so the class of a default has to come before the model that has
+        # it. As it also had to exist before, this is the order in which the classes were registered.
+        return _data_models_in_dependency_order(sorted(data_models.values(), key=lambda model: model._registry_position))
 
     def _serialization_inputs(self, registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[
         list[type[HasProps]], DocumentConfig, list[Model], dict[str, list[JSEventCallback]],

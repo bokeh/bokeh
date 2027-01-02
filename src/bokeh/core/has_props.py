@@ -31,6 +31,7 @@ log = logging.getLogger(__name__)
 
 import difflib
 from collections.abc import Mapping, Sequence
+from itertools import count
 from types import MappingProxyType
 from typing import (
     TYPE_CHECKING,
@@ -192,12 +193,15 @@ class _ModelResolver:
 
     _known_models: dict[str, type[HasProps]]
     _released_models: WeakValueDictionary[str, type[HasProps]]
+    _positions: count[int]
 
     def __init__(self) -> None:
         self._known_models = {}
         self._released_models = WeakValueDictionary()
+        self._positions = count()
 
     def add(self, cls: type[HasProps]) -> None:
+        cls._registry_position = next(self._positions)
         if _is_registrable(cls):
             # update the mapping of view model names to classes, checking for any duplicates
             previous = self._known_models.get(cls.__qualified_model__, None)
@@ -206,6 +210,9 @@ class _ModelResolver:
 
                 warn(f"Duplicate qualified model definition of '{cls.__qualified_model__}'. " \
                      f"Previous definition was {previous} (@{hex(id(previous))}), the new is {cls} (@{hex(id(cls))}).")
+            if previous is not None:
+                # As in the registry, a new definition takes the place of the previous one
+                cls._registry_position = previous._registry_position
             self._known_models[cls.__qualified_model__] = cls
 
     def remove(self, cls: type[HasProps]) -> None:
@@ -399,6 +406,7 @@ class HasProps(Serializable):
     __qualified_model__: ClassVar[str]
     __implementation__: ClassVar[str | Implementation]
     __data_model__: ClassVar[bool]
+    _registry_position: ClassVar[int]
 
     @classmethod
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -1045,7 +1053,9 @@ def _HasProps_to_serializable(cls: type[HasProps], serializer: Serializer) -> Re
         serializer.error("multiple bases are not supported")
 
     base = bases[0] if bases else DataModel
-    encoded_base = Ref(id=ID(base.__qualified_model__)) if serializer.is_defined(base) else serializer.encode(base)
+    # A class can also extend a previous one of the same name, which clients can't tell apart
+    base_defined = serializer.is_defined(base) and base.__qualified_model__ != cls.__qualified_model__
+    encoded_base = Ref(id=ID(base.__qualified_model__)) if base_defined else serializer.encode(base)
     if not (isinstance(encoded_base, dict) and set(encoded_base) == {"id"}):
         serializer.error(f"base model {base.__qualified_model__} must be defined before {cls.__qualified_model__}")
 

@@ -25,7 +25,12 @@ import pytest
 
 from bokeh.application.handlers import CodeHandler, FunctionHandler, Handler
 from bokeh.core.has_props import _default_resolver
-from bokeh.core.properties import Instance, Int, Nullable
+from bokeh.core.properties import (
+    Any,
+    Instance,
+    Int,
+    Nullable,
+)
 from bokeh.document import Document, document
 from bokeh.embed import embed
 from bokeh.model import DataModel, Model
@@ -342,6 +347,64 @@ curdoc().add_root(Div(user_data=Params16128()))
             defs = {d["name"].rsplit(".")[-1]: d for d in doc.to_json(deferred=False)["defs"] if "16128" in d["name"]}
             assert [p["name"] for p in defs["Params16128"]["properties"]] == ["new"]
             assert set(defs) == {"Params16128", "Sub16128"}
+
+    @pytest.mark.parametrize("used", ["Item16128()", "State16128()", "Item16128(), State16128()"])
+    def test_data_models_of_defaults_come_first_issue_16128(self, model_registry: None, used: str) -> None:
+        source = f"""
+from bokeh.core.properties import Any, Int
+from bokeh.io import curdoc
+from bokeh.model import DataModel
+from bokeh.models import Div
+class Item16128(DataModel): n = Int(default=0)
+class State16128(DataModel): current = Any(default=Item16128(n=3))
+curdoc().add_root(Div(tags=[{used}]))
+"""
+        doc = baa.Application(CodeHandler(source=source, filename="path/to/test_filename")).create_document()
+        names = [d["name"].split(".")[-1] for d in doc.to_json(deferred=False)["defs"]]
+        assert [name for name in names if name.endswith("16128")] == ["Item16128", "State16128"]
+
+        doc.modules.destroy()
+
+    @pytest.mark.parametrize("closed", [False, True])
+    def test_data_model_of_other_session_in_default_comes_first_issue_16128(self, model_registry: None, closed: bool) -> None:
+        source = "from bokeh.core.properties import Int\nfrom bokeh.model import DataModel\nclass Item16128(DataModel): n = Int(default=0)"
+        other = baa.Application(CodeHandler(source=source, filename="path/to/test_filename")).create_document()
+        [Item] = other.modules.data_models()
+
+        class State16128(DataModel):
+            current = Any(default=Item(n=3))
+
+        doc = Document()
+        context = MagicMock()
+        doc._session_context = weakref.ref(context)
+        doc.add_root(Div(user_data=State16128()))
+        if closed:
+            other.modules.destroy()
+
+        names = [d["name"] for d in doc.to_json(deferred=False)["defs"]]
+        assert names.index(Item.__qualified_model__) < names.index(State16128.__qualified_model__)
+
+        if not closed:
+            other.modules.destroy()
+
+    @pytest.mark.filterwarnings("ignore:Duplicate qualified model definition")
+    def test_redefined_data_model_keeps_its_place_issue_16128(self, model_registry: None) -> None:
+        def define_item() -> type[DataModel]:
+            class Item16128(DataModel):
+                n = Int(default=0)
+            return Item16128
+
+        Item = define_item()
+
+        class State16128(DataModel):
+            current = Any(default=Item(n=3))
+
+        Item = define_item()
+        doc = Document()
+        doc.add_root(Div(tags=[State16128(), Item()]))
+
+        names = [d["name"] for d in doc.to_json(deferred=False)["defs"]]
+        assert names.index(Item.__qualified_model__) < names.index(State16128.__qualified_model__)
 
     def test_default_that_defines_new_data_models_issue_16128(self, model_registry: None) -> None:
         def default() -> DataModel:
