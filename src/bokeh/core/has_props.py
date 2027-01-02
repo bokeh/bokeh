@@ -971,7 +971,7 @@ def _property_kind(prop: Property[Any], serializer: Serializer) -> KindRef:
         instance_type = prop.instance_type
         if isinstance(instance_type, type) and issubclass(instance_type, HasProps):
             if is_DataModel(instance_type):
-                if serializer.has_ref(instance_type):
+                if serializer.is_defined(instance_type):
                     return ("Ref", Ref(id=instance_type.__qualified_model__))
                 return ("AnyRef",)
             if issubclass(instance_type, Model):
@@ -994,23 +994,21 @@ def _property_data_models(prop: Property[Any]) -> set[type[HasProps]]:
         dependencies.update(_property_data_models(type_param))
     return dependencies
 
-def _with_data_model_bases(data_models: Iterable[type[HasProps]]) -> set[type[HasProps]]:
-    return {base for cls in data_models for base in cls.__mro__ if issubclass(base, HasProps) and is_DataModel(base)}
-
 def _data_models_in_dependency_order(data_models: Iterable[type[HasProps]]) -> list[type[HasProps]]:
     remaining = list(dict.fromkeys(data_models))
-    included = set(remaining)
+    # By name, as there can be several classes with the same name, of which only one is included
+    included = {cls.__qualified_model__ for cls in remaining}
     ordered: list[type[HasProps]] = []
-    resolved: set[type[HasProps]] = set()
+    resolved: set[str] = set()
 
     while remaining:
         for cls in remaining:
             dependencies = set(_data_model_bases(cls))
             for prop in cls.properties().values():
                 dependencies.update(_property_data_models(prop))
-            dependencies.intersection_update(included)
-            dependencies.discard(cls)
-            if dependencies <= resolved:
+            names = {dependency.__qualified_model__ for dependency in dependencies} & included
+            names.discard(cls.__qualified_model__)
+            if names <= resolved:
                 break
         else:
             # Cyclic Instance properties don't constrain definition order. The
@@ -1019,7 +1017,7 @@ def _data_models_in_dependency_order(data_models: Iterable[type[HasProps]]) -> l
 
         remaining.remove(cls)
         ordered.append(cls)
-        resolved.add(cls)
+        resolved.add(cls.__qualified_model__)
 
     return ordered
 
@@ -1047,7 +1045,7 @@ def _HasProps_to_serializable(cls: type[HasProps], serializer: Serializer) -> Re
         serializer.error("multiple bases are not supported")
 
     base = bases[0] if bases else DataModel
-    encoded_base = serializer.encode(base)
+    encoded_base = Ref(id=ID(base.__qualified_model__)) if serializer.is_defined(base) else serializer.encode(base)
     if not (isinstance(encoded_base, dict) and set(encoded_base) == {"id"}):
         serializer.error(f"base model {base.__qualified_model__} must be defined before {cls.__qualified_model__}")
 

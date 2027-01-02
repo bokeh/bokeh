@@ -55,8 +55,9 @@ from jinja2 import Template
 from .. import __version__
 from ..core.enums import HoldPolicyType
 from ..core.has_props import (
+    HasProps,
     _data_models_in_dependency_order,
-    _with_data_model_bases,
+    _is_registrable,
     is_DataModel,
 )
 from ..core.query import find, is_single_string_selector
@@ -117,6 +118,9 @@ if TYPE_CHECKING:
 #-----------------------------------------------------------------------------
 
 DEFAULT_TITLE = "Bokeh Application"
+# The default of a data model can need another definition, and so on. Stop if a default defines a new class each time.
+_MAX_DEFINITION_PASSES = 10
+
 type ModelIDPolicy = Literal["always", "minimal"]
 
 __all__ = (
@@ -996,27 +1000,31 @@ side of a communications channel while it was being removed on the other end.\
 
     def _data_models(self, used: Iterable[type[HasProps]],
             registered_model_types: Iterable[type[HasProps]] | None = None) -> list[type[HasProps]]:
-        ''' The data models to define for clients: the ones used, and the registered ones. '''
+        ''' The data models to define for clients, one for each name: the ones used, and the registered ones. '''
         from ..model import Model
 
-        registered = Model.model_class_reverse_map.values() if registered_model_types is None else registered_model_types
         # The registry is shared by all sessions of a server, but each one defines its own copy of an app's models.
-        # It also holds only one class of each name, and none that a closed session defined.
+        # It also holds only one class of each name, and none that a closed session defined. Other sessions can open
+        # and close meanwhile, so get the modules before the models that they register and remove.
         in_session = self.session_context is not None
-        needed = _with_data_model_bases([*used, *(self.modules.data_models() if in_session else ())])
-        names = {model.__qualified_model__ for model in needed}
-        replaced = tuple(model for model in registered if model.__qualified_model__ in names and model not in needed)
-        return _data_models_in_dependency_order([
-            *(model for model in registered if model in needed or (
-                is_DataModel(model) and not issubclass(model, replaced) and not (in_session and self.modules.is_foreign(model))
-            )),
-            *sorted(needed.difference(registered), key=lambda model: model.__qualified_model__),
-        ])
+        foreign = self.modules.foreign_modules() if in_session else frozenset()
+        registered = Model.model_class_reverse_map.values() if registered_model_types is None else registered_model_types
+
+        data_models: dict[str, type[HasProps]] = {}
+        for model in [*used, *(self.modules.data_models() if in_session else ())]:
+            if is_DataModel(model) and _is_registrable(model):
+                for base in model.__mro__:
+                    if issubclass(base, HasProps) and is_DataModel(base):
+                        data_models.setdefault(base.__qualified_model__, base)
+        for model in registered:
+            if is_DataModel(model) and model.__module__ not in foreign:
+                data_models.setdefault(model.__qualified_model__, model)
+        return _data_models_in_dependency_order(data_models.values())
 
     def _serialization_inputs(self, registered_model_types: Iterable[type[HasProps]] | None = None) -> tuple[
         list[type[HasProps]], DocumentConfig, list[Model], dict[str, list[JSEventCallback]],
     ]:
-        data_models = self._data_models({type(model) for model in self.models}, registered_model_types)
+        data_models = self._data_models(dict.fromkeys(type(model) for model in self.models), registered_model_types)
         return data_models, self._config, self._roots, self.callbacks.js_event_callbacks
 
     def serialization_model_types(self,
@@ -1065,7 +1073,7 @@ side of a communications channel while it was being removed on the other end.\
         ) if model_ids == "minimal" else set()
         capture = _SERIALIZATION_MODEL_CAPTURE.get()
         capture_models = capture is not None and capture.document is self
-        while True:
+        for _ in range(_MAX_DEFINITION_PASSES):
             serializer = Serializer(
                 deferred=deferred,
                 models_with_ids=models_with_ids if model_ids == "minimal" else None,
@@ -1077,10 +1085,14 @@ side of a communications channel while it was being removed on the other end.\
             encoded_roots = serializer.encode(roots)
             encoded_callbacks = serializer.encode(callbacks)
             # The document doesn't know models inside of untyped properties, or the defaults of data models
-            used = _with_data_model_bases(serializer.collected_model_types)
-            if used.issubset(data_models):
+            names = {model.__qualified_model__ for model in data_models}
+            missing = [
+                model for model in serializer.instance_types
+                if is_DataModel(model) and _is_registrable(model) and model.__qualified_model__ not in names
+            ]
+            if not missing:
                 break
-            data_models = self._data_models(used)
+            data_models = self._data_models([*data_models, *missing])
 
         doc_json = DocJson(
             version=__version__,

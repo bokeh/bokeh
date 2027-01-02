@@ -27,7 +27,8 @@ from bokeh.core.has_props import _default_resolver
 from bokeh.core.properties import Instance, Int, Nullable
 from bokeh.document import Document, document
 from bokeh.embed import embed
-from bokeh.model import Model
+from bokeh.model import DataModel, Model
+from bokeh.models import Div
 from bokeh.plotting import figure
 from bokeh.util.logconfig import basicConfig
 
@@ -276,6 +277,34 @@ curdoc().add_root(Div(user_data=Params16128()))
 
         for doc in docs:
             doc.modules.destroy()
+
+    @pytest.mark.filterwarnings("ignore:Duplicate qualified model definition")
+    def test_sessions_of_function_keep_subclasses_of_used_data_models_issue_16128(self, model_registry: None) -> None:
+        def modify(doc: Document) -> None:
+            class Params16128(DataModel):
+                pass
+            class Sub16128(Params16128):
+                pass
+            doc.add_root(Div(user_data=Params16128()))
+
+        a = baa.Application(FunctionHandler(modify))
+        docs = [a.create_document() for _ in range(2)]
+        contexts = [MagicMock() for _ in docs]
+        for doc, context in zip(docs, contexts):
+            doc._session_context = weakref.ref(context)
+            defs = [d for d in doc.to_json(deferred=False)["defs"] if "16128" in d["name"]]
+            assert [d["name"].rsplit(".")[-1] for d in defs] == ["Params16128", "Sub16128"]
+            assert defs[1]["extends"] == {"id": defs[0]["name"]}
+
+    def test_default_that_defines_new_data_models_issue_16128(self, model_registry: None) -> None:
+        def default() -> DataModel:
+            return type("New16128", (DataModel,), {})()
+        class Params16128(DataModel):
+            value = Instance(DataModel, default=default)
+        doc = Document()
+        doc.add_root(Div(user_data=Params16128()))
+        with pytest.warns(UserWarning, match="Duplicate qualified model definition"):
+            assert doc.to_json(deferred=False)["roots"]
 
     @pytest.mark.parametrize("user_data", ["cache16128[0]()", "Holder16128(value=[cache16128[0]()])"])
     def test_session_sends_used_data_models_of_others_issue_16128(self, model_registry: None, user_data: str) -> None:

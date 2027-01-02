@@ -99,19 +99,17 @@ class TestDocumentModuleManager:
         assert len(dm) == 0
         assert 'FakeMod' not in sys.modules
 
-    def test_is_foreign(self) -> None:
+    def test_foreign_modules(self) -> None:
         own, other = (bdm.DocumentModuleManager(Document()) for _ in range(2))
 
-        mod = ModuleType("bokeh_app_foreign")
-        own.add(mod)
-        exec("class Params: pass", mod.__dict__)
-        params = mod.Params
+        own.add(ModuleType("bokeh_app_foreign"))
 
-        assert not own.is_foreign(params)
-        assert other.is_foreign(params)
-        assert not other.is_foreign(Document)
+        assert "bokeh_app_foreign" not in own.foreign_modules()
+        assert "bokeh_app_foreign" in other.foreign_modules()
 
         own.destroy()
+
+        assert "bokeh_app_foreign" not in other.foreign_modules()
 
     def test_destroy_unregisters_models_issue_16128(self) -> None:
         d = Document()

@@ -221,6 +221,8 @@ class Serializer:
     _collect_models: bool
     _model_objects: dict[ObjID, HasProps]
     _model_types: dict[type[HasProps], None]
+    _instance_types: dict[type[HasProps], None]
+    _defined_types: set[str]
 
     def __init__(self, *, references: set[Model] = set(), deferred: bool = True, check_circular: bool = False,
             models_with_ids: set[Model] | None = None, compact: bool = False, collect_models: bool = False) -> None:
@@ -242,6 +244,13 @@ class Serializer:
         self._collect_models = collect_models
         self._model_objects = {}
         self._model_types = {}
+        self._instance_types = {}
+        self._defined_types = set()
+
+    @property
+    def instance_types(self) -> tuple[type[HasProps], ...]:
+        ''' The classes of all encoded instances, without those that were only defined. '''
+        return tuple(self._instance_types)
 
     @property
     def collected_model_objects(self) -> tuple[HasProps, ...]:
@@ -252,12 +261,19 @@ class Serializer:
         return tuple(self._model_types)
 
     def record_model(self, obj: HasProps) -> None:
-        self._model_types[type(obj)] = None
+        self._instance_types[type(obj)] = None
         if self._collect_models:
             self._model_objects[id(obj)] = obj
+            self._model_types[type(obj)] = None
+
+    def is_defined(self, cls: type[HasProps]) -> bool:
+        ''' Whether a data model of this name was defined, even if by another class. '''
+        return cls.__qualified_model__ in self._defined_types
 
     def record_model_type(self, cls: type[HasProps]) -> None:
-        self._model_types[cls] = None
+        self._defined_types.add(cls.__qualified_model__)
+        if self._collect_models:
+            self._model_types[cls] = None
 
     def has_ref(self, obj: Any) -> bool:
         return id(obj) in self._references

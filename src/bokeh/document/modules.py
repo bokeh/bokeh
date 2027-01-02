@@ -86,18 +86,9 @@ class DocumentModuleManager:
         self._modules.append(module)
         _document_modules.add(module.__name__)
 
-    def is_foreign(self, cls: type) -> bool:
-        ''' Whether a class was defined by a module of another Document.
-
-        Args:
-            cls (type) : a class to look up by the module that defined it
-
-        Returns:
-            bool
-
-        '''
-        name = cls.__module__
-        return name in _document_modules and all(module.__name__ != name for module in self._modules)
+    def foreign_modules(self) -> frozenset[str]:
+        ''' The names of the modules that currently belong to other Documents. '''
+        return frozenset(_document_modules) - {module.__name__ for module in self._modules}
 
     def data_models(self) -> Iterator[type[HasProps]]:
         ''' The data models defined by these modules, also if another Document
@@ -128,7 +119,8 @@ class DocumentModuleManager:
         log.debug(f"Deleting {len(self._modules)} modules for document {self._document()!r}")
 
         names = {module.__name__ for module in self._modules}
-        for name, cls in _default_resolver.known_models.items():
+        # Subclasses first, so that other threads never see one without its bases
+        for name, cls in reversed(_default_resolver.known_models.items()):
             # Sessions share the names of models with an implementation, which don't include the module.
             if cls.__module__ in names and is_DataModel(cls) and name.startswith(f"{cls.__module__}."):
                 _default_resolver.release(cls)
